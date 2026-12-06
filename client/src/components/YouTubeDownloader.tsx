@@ -192,28 +192,28 @@ export function YouTubeDownloader({
   };
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-1">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-            <Youtube className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
+          <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            <Youtube className="h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
             <span>Tải từ YouTube</span>
           </h1>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Tìm kiếm trên YouTube và tải trực tiếp về thư viện MP3 offline (dùng yt-dlp + ffmpeg).
           </p>
         </div>
 
         {folders.length > 0 && (
           <div className="flex items-center gap-2">
-            <label htmlFor="yt-target-folder" className="text-xs text-[var(--text-secondary)]">
+            <label htmlFor="yt-target-folder" className="text-sm text-[var(--text-secondary)]">
               Lưu vào:
             </label>
             <select
               id="yt-target-folder"
               value={targetFolderId}
               onChange={(e) => setTargetFolderId(e.target.value)}
-              className="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+              className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
             >
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -223,16 +223,16 @@ export function YouTubeDownloader({
             </select>
           </div>
         )}
-      </div>
+      </header>
 
       {/* Preflight Dependency Warning */}
       {health && (!health.ytDlp || !health.ffmpeg) && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-tint)] p-3 text-xs text-[var(--text-primary)]"
+          className="flex items-start gap-3 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-tint)] p-4 text-sm text-[var(--text-primary)]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-          <div className="space-y-0.5 leading-relaxed">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          <div className="space-y-1 leading-relaxed">
             <p className="font-semibold">Thiếu công cụ hệ thống để tải MP3</p>
             <p className="text-[var(--text-secondary)]">
               Trạng thái: yt-dlp ({health.ytDlp ? `Sẵn sàng ${health.ytDlpVersion ?? ''}` : 'Chưa có'}) · ffmpeg (
@@ -248,7 +248,7 @@ export function YouTubeDownloader({
       <form onSubmit={handleSearch} className="flex gap-2">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
             aria-hidden="true"
           />
           <input
@@ -257,13 +257,13 @@ export function YouTubeDownloader({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Nhập tên bài hát, nghệ sĩ hoặc từ khóa YouTube..."
             aria-label="Tìm kiếm YouTube"
-            className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 pr-4 pl-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+            className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2.5 pr-4 pl-10 text-[15px] text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
         <button
           type="submit"
           disabled={searching || !query.trim() || health?.ytDlp === false}
-          className="cursor-pointer rounded bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 ease-out hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="cursor-pointer rounded-md bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {searching ? 'Đang tìm...' : 'Tìm kiếm'}
         </button>
@@ -376,15 +376,15 @@ export function YouTubeDownloader({
 
       {/* Search Results */}
       {!searching && results.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="space-y-3">
+          <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Kết quả tìm kiếm (<span className="tabular-nums">{results.length}</span>)
           </h2>
           <div className="divide-y divide-[var(--border-subtle)] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
             {results.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center gap-3 p-2.5 transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
+                className="flex items-center gap-4 px-4 py-3 transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
               >
                 <img
                   src={item.thumbnail ?? defaultCover}
@@ -392,11 +392,11 @@ export function YouTubeDownloader({
                   onError={(e) => {
                     e.currentTarget.src = defaultCover;
                   }}
-                  className="h-12 w-20 shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] object-cover"
+                  className="h-14 w-24 shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] object-cover"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">{item.title}</p>
-                  <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                  <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">{item.title}</p>
+                  <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">
                     {item.channel}
                     {item.duration > 0 ? (
                       <>
@@ -412,9 +412,9 @@ export function YouTubeDownloader({
                   type="button"
                   disabled={!health?.ready}
                   onClick={() => void handleDownload(item)}
-                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 ease-out hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex shrink-0 cursor-pointer items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] transition-all duration-150 ease-out hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Download className="h-4 w-4" aria-hidden="true" />
                   <span>Tải MP3</span>
                 </button>
               </div>

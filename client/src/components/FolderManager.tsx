@@ -140,20 +140,22 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
   };
 
   return (
-    <section className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Quản lý thư mục nhạc</h1>
-        <p className="mt-1 text-xs text-[var(--text-secondary)]">
+    <section className="space-y-8">
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+          Quản lý thư mục nhạc
+        </h1>
+        <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
           Thêm đường dẫn thư mục trên máy để quét đệ quy file MP3, FLAC, WAV, OGG, M4A. Localify chỉ đọc metadata, không chỉnh sửa file gốc.
         </p>
-      </div>
+      </header>
 
       <form
         onSubmit={handleAddFolder}
-        className="grid gap-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 md:grid-cols-[1fr_200px_auto]"
+        className="grid gap-4 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 md:grid-cols-[1fr_220px_auto]"
       >
         <div>
-          <label htmlFor="folder-path" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+          <label htmlFor="folder-path" className="mb-1.5 block text-sm font-medium text-[var(--text-secondary)]">
             Đường dẫn thư mục tuyệt đối
           </label>
           <input
@@ -162,13 +164,13 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
             value={folderPath}
             onChange={(e) => setFolderPath(e.target.value)}
             placeholder="/home/user/Music"
-            className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+            className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
             required
           />
         </div>
 
         <div>
-          <label htmlFor="folder-name" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+          <label htmlFor="folder-name" className="mb-1.5 block text-sm font-medium text-[var(--text-secondary)]">
             Tên gợi nhớ (tuỳ chọn)
           </label>
           <input
@@ -177,7 +179,7 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
             value={folderName}
             onChange={(e) => setFolderName(e.target.value)}
             placeholder="Nhạc Lossless"
-            className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+            className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
@@ -185,7 +187,7 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded bg-[var(--accent)] px-4 py-1.5 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 ease-out hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -233,15 +235,15 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
         </p>
       )}
 
-      <div className="space-y-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+      <div className="space-y-3">
+        <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Thư mục đã thêm (<span className="tabular-nums">{folders.length}</span>)
         </h2>
 
         {loading ? (
           <p className="text-sm text-[var(--text-secondary)]">Đang tải...</p>
         ) : folders.length === 0 ? (
-          <div className="rounded-md border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--text-secondary)]">
+          <div className="rounded-md border border-dashed border-[var(--border-strong)] p-8 text-center text-[15px] text-[var(--text-secondary)]">
             Chưa có thư mục nhạc nào. Nhập đường dẫn ở trên để bắt đầu quét thư viện offline.
           </div>
         ) : (
@@ -251,11 +253,11 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
               return (
                 <li
                   key={folder.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-[var(--text-primary)]">{folder.name}</p>
-                    <p className="truncate text-xs text-[var(--text-secondary)]">{folder.path}</p>
+                    <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">{folder.name}</p>
+                    <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">{folder.path}</p>
                     <p className="mt-1 tabular-nums text-xs text-[var(--text-muted)]">
                       {folder.trackCount} bài hát
                       {folder.lastScannedAt
@@ -270,10 +272,10 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
                       onClick={() => void handleRescan(folder)}
                       disabled={isRescanning || submitting}
                       aria-label={`Quét lại ${folder.name}`}
-                      className="flex cursor-pointer items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] active:scale-95 disabled:opacity-50"
                     >
                       <RefreshCw
-                        className={`h-3.5 w-3.5 ${isRescanning ? 'animate-spin' : ''}`}
+                        className={`h-4 w-4 ${isRescanning ? 'animate-spin' : ''}`}
                         aria-hidden="true"
                       />
                       <span>Quét lại</span>
@@ -284,9 +286,9 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
                       onClick={() => void handleRemove(folder)}
                       disabled={isRescanning || submitting}
                       aria-label={`Gỡ thư mục ${folder.name}`}
-                      className="flex cursor-pointer items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--destructive)] transition-colors duration-150 ease-out hover:bg-[var(--destructive)]/10 disabled:opacity-50"
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--destructive)] transition-all duration-150 ease-out hover:bg-[var(--destructive)]/10 active:scale-95 disabled:opacity-50"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                       <span>Gỡ</span>
                     </button>
                   </div>
