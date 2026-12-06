@@ -52,7 +52,6 @@ export function App() {
   const [history, setHistory] = useState<PlayHistoryItem[]>([]);
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
 
-  // Search & Filter state
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedArtist, setSelectedArtist] = useState<string | null>(null);
@@ -60,7 +59,6 @@ export function App() {
   const [onlyLrc, setOnlyLrc] = useState(false);
   const [sortBy, setSortBy] = useState<'title' | 'artist' | 'album' | 'plays' | 'recent'>('title');
 
-  // Create Playlist inline form & Add-to-Playlist modal
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [trackToAdd, setTrackToAdd] = useState<Track | null>(null);
@@ -182,21 +180,25 @@ export function App() {
   };
 
   const navClass = (isActive: boolean) =>
-    `flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left transition ${
-      isActive ? 'bg-[#282828] text-white' : 'hover:bg-[#181818] hover:text-white'
+    `flex w-full cursor-pointer items-center gap-2.5 rounded px-2.5 py-1.5 text-left transition-colors duration-150 ease-out ${
+      isActive
+        ? 'bg-[var(--bg-active)] text-[var(--text-primary)] font-medium'
+        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
     }`;
 
   return (
-    <div className="flex h-screen flex-col bg-black text-white">
+    <div className="flex h-screen flex-col bg-[var(--bg-shell)] text-[var(--text-primary)]">
       <div className="flex min-h-0 flex-1 gap-2 p-2">
         {/* Left Sidebar */}
-        <aside className="flex w-60 shrink-0 flex-col rounded-lg bg-[#121212] p-4">
-          <div className="mb-5 flex items-center gap-2.5">
-            <AudioWaveform className="h-6 w-6 text-[#1DB954]" aria-hidden="true" />
-            <span className="text-lg font-bold tracking-tight">Localify</span>
+        <aside className="flex w-56 shrink-0 flex-col rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+          <div className="mb-4 flex items-center gap-2 px-1">
+            <AudioWaveform className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
+            <span className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
+              Localify
+            </span>
           </div>
 
-          <nav className="space-y-1 text-sm font-medium text-[#B3B3B3]" aria-label="Main navigation">
+          <nav className="space-y-0.5 text-[13px]" aria-label="Main navigation">
             <button
               type="button"
               onClick={() => setActiveTab({ kind: 'library' })}
@@ -245,17 +247,17 @@ export function App() {
               onClick={() => setActiveTab({ kind: 'youtube' })}
               className={navClass(activeTab.kind === 'youtube')}
             >
-              <Youtube className="h-4 w-4 text-[#1DB954]" aria-hidden="true" />
+              <Youtube className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
               <span>Tải từ YouTube</span>
             </button>
           </nav>
 
           {/* Smart Playlists Section */}
-          <div className="mt-4 border-t border-[#282828] pt-3">
-            <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-[#B3B3B3]">
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
+            <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Smart Playlists
             </p>
-            <div className="space-y-0.5 text-xs font-medium text-[#B3B3B3]">
+            <div className="space-y-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setActiveTab({ kind: 'smart', smartKind: 'favorites' })}
@@ -263,7 +265,7 @@ export function App() {
                   activeTab.kind === 'smart' && activeTab.smartKind === 'favorites',
                 )}
               >
-                <Heart className="h-3.5 w-3.5 text-[#1DB954]" aria-hidden="true" />
+                <Heart className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                 <span>Bài hát yêu thích</span>
               </button>
               <button
@@ -273,7 +275,7 @@ export function App() {
                   activeTab.kind === 'smart' && activeTab.smartKind === 'most-played',
                 )}
               >
-                <Flame className="h-3.5 w-3.5 text-[#1DB954]" aria-hidden="true" />
+                <Flame className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                 <span>Nghe nhiều nhất</span>
               </button>
               <button
@@ -283,48 +285,48 @@ export function App() {
                   activeTab.kind === 'smart' && activeTab.smartKind === 'recently-added',
                 )}
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#1DB954]" aria-hidden="true" />
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                 <span>Mới thêm gần đây</span>
               </button>
             </div>
           </div>
 
           {/* Playlists Section */}
-          <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-[#282828] pt-3">
-            <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#B3B3B3]">
+          <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-[var(--border-subtle)] pt-3">
+            <div className="mb-1.5 flex items-center justify-between px-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Playlists
               </span>
               <button
                 type="button"
                 onClick={() => setCreatingPlaylist((v) => !v)}
                 aria-label="Tạo playlist mới"
-                className="cursor-pointer rounded p-1 text-[#B3B3B3] hover:bg-[#282828] hover:text-white"
+                className="cursor-pointer rounded p-1 text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
             {creatingPlaylist && (
-              <form onSubmit={handleCreatePlaylist} className="mb-2 flex gap-1.5">
+              <form onSubmit={handleCreatePlaylist} className="mb-2 flex gap-1.5 px-1">
                 <input
                   type="text"
                   value={newPlaylistName}
                   onChange={(e) => setNewPlaylistName(e.target.value)}
                   placeholder="Tên playlist..."
                   autoFocus
-                  className="min-w-0 flex-1 rounded border border-[#333333] bg-[#181818] px-2 py-1 text-xs text-white focus:border-[#1DB954] focus:outline-none"
+                  className="min-w-0 flex-1 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="cursor-pointer rounded bg-[#1DB954] px-2 py-1 text-xs font-semibold text-black"
+                  className="cursor-pointer rounded bg-[var(--accent)] px-2 py-1 text-xs font-semibold text-[var(--on-accent)] transition-colors duration-150 ease-out hover:bg-[var(--accent-hover)]"
                 >
                   Tạo
                 </button>
               </form>
             )}
 
-            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto text-sm text-[#B3B3B3]">
+            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto text-[13px]">
               {playlists.map((pl) => {
                 const isSelected =
                   activeTab.kind === 'playlist' && activeTab.playlistId === pl.id;
@@ -333,12 +335,14 @@ export function App() {
                     key={pl.id}
                     type="button"
                     onClick={() => setActiveTab({ kind: 'playlist', playlistId: pl.id })}
-                    className={`flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1.5 text-left transition ${
-                      isSelected ? 'bg-[#282828] text-white' : 'hover:bg-[#181818] hover:text-white'
+                    className={`flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left transition-colors duration-150 ease-out ${
+                      isSelected
+                        ? 'bg-[var(--bg-active)] font-medium text-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <span className="truncate">{pl.name}</span>
-                    <span className="ml-2 shrink-0 tabular-nums text-[11px] text-[#737373]">
+                    <span className="ml-2 shrink-0 tabular-nums text-[11px] text-[var(--text-muted)]">
                       {pl.trackCount}
                     </span>
                   </button>
@@ -349,7 +353,7 @@ export function App() {
         </aside>
 
         {/* Main View */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#121212] p-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
           {activeTab.kind === 'folders' && (
             <div className="overflow-y-auto">
               <FolderManager
@@ -400,7 +404,9 @@ export function App() {
 
           {activeTab.kind === 'artists' && (
             <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-              <h1 className="text-2xl font-bold tracking-tight">Nghệ sĩ ({artists.length})</h1>
+              <h1 className="text-xl font-semibold tracking-tight">
+                Nghệ sĩ <span className="tabular-nums text-sm text-[var(--text-muted)]">({artists.length})</span>
+              </h1>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {artists.map((a) => (
                   <button
@@ -411,15 +417,15 @@ export function App() {
                       setSelectedAlbum(null);
                       setActiveTab({ kind: 'library' });
                     }}
-                    className="cursor-pointer rounded-lg border border-[#282828] bg-[#181818] p-4 text-left transition hover:bg-[#282828]"
+                    className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-left transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
                   >
                     <img
                       src={a.coverHash ? `/api/covers/${a.coverHash}` : defaultCover}
                       alt=""
-                      className="mb-3 aspect-square w-full rounded-full bg-[#282828] object-cover"
+                      className="mb-2.5 aspect-square w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-hover)] object-cover"
                     />
-                    <p className="truncate text-sm font-semibold text-white">{a.artist}</p>
-                    <p className="mt-0.5 tabular-nums text-xs text-[#B3B3B3]">
+                    <p className="truncate text-sm font-medium text-[var(--text-primary)]">{a.artist}</p>
+                    <p className="mt-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
                       {a.trackCount} bài · {a.albumCount} album
                     </p>
                   </button>
@@ -430,7 +436,9 @@ export function App() {
 
           {activeTab.kind === 'albums' && (
             <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-              <h1 className="text-2xl font-bold tracking-tight">Album ({albums.length})</h1>
+              <h1 className="text-xl font-semibold tracking-tight">
+                Album <span className="tabular-nums text-sm text-[var(--text-muted)]">({albums.length})</span>
+              </h1>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {albums.map((al) => (
                   <button
@@ -441,16 +449,16 @@ export function App() {
                       setSelectedArtist(null);
                       setActiveTab({ kind: 'library' });
                     }}
-                    className="cursor-pointer rounded-lg border border-[#282828] bg-[#181818] p-4 text-left transition hover:bg-[#282828]"
+                    className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-left transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
                   >
                     <img
                       src={al.coverHash ? `/api/covers/${al.coverHash}` : defaultCover}
                       alt=""
-                      className="mb-3 aspect-square w-full rounded-md bg-[#282828] object-cover"
+                      className="mb-2.5 aspect-square w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-hover)] object-cover"
                     />
-                    <p className="truncate text-sm font-semibold text-white">{al.album}</p>
-                    <p className="mt-0.5 truncate text-xs text-[#B3B3B3]">
-                      {al.artist} · {al.trackCount} bài
+                    <p className="truncate text-sm font-medium text-[var(--text-primary)]">{al.album}</p>
+                    <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
+                      {al.artist} · <span className="tabular-nums">{al.trackCount}</span> bài
                     </p>
                   </button>
                 ))}
@@ -459,10 +467,10 @@ export function App() {
           )}
 
           {activeTab.kind === 'recent' && (
-            <section className="flex min-h-0 flex-1 flex-col gap-4">
-              <h1 className="text-2xl font-bold tracking-tight">Nghe gần đây</h1>
+            <section className="flex min-h-0 flex-1 flex-col gap-3">
+              <h1 className="text-xl font-semibold tracking-tight">Nghe gần đây</h1>
               {history.length === 0 ? (
-                <p className="text-sm text-[#B3B3B3]">Chưa có lịch sử phát nhạc.</p>
+                <p className="text-sm text-[var(--text-secondary)]">Chưa có lịch sử phát nhạc.</p>
               ) : (
                 <VirtualizedTrackList
                   items={history
@@ -483,12 +491,12 @@ export function App() {
           )}
 
           {activeTab.kind === 'library' && (
-            <section className="flex min-h-0 flex-1 flex-col gap-4">
-              {/* Sticky Search & Filter Header */}
+            <section className="flex min-h-0 flex-1 flex-col gap-3">
+              {/* Compact Sticky Search & Filter Header */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight">Thư viện nhạc</h1>
-                  <p className="mt-0.5 tabular-nums text-xs text-[#B3B3B3]">
+                  <h1 className="text-xl font-semibold tracking-tight">Thư viện nhạc</h1>
+                  <p className="mt-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
                     {totalTracks} bài hát
                     {selectedArtist ? ` · Nghệ sĩ: ${selectedArtist}` : ''}
                     {selectedAlbum ? ` · Album: ${selectedAlbum}` : ''}
@@ -498,7 +506,7 @@ export function App() {
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
                     <Search
-                      className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#B3B3B3]"
+                      className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
                       aria-hidden="true"
                     />
                     <input
@@ -507,7 +515,7 @@ export function App() {
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder="Tìm bài hát, nghệ sĩ, album..."
                       aria-label="Tìm kiếm offline"
-                      className="w-56 rounded-full border border-[#333333] bg-[#181818] py-1.5 pr-3 pl-8 text-xs text-white placeholder-[#737373] focus:border-[#1DB954] focus:outline-none"
+                      className="w-56 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1.5 pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
                     />
                   </div>
 
@@ -515,10 +523,10 @@ export function App() {
                     type="button"
                     onClick={() => setOnlyLrc((v) => !v)}
                     aria-pressed={onlyLrc}
-                    className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    className={`cursor-pointer rounded border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 ease-out ${
                       onlyLrc
-                        ? 'border-[#1DB954] bg-[#1DB954]/15 text-[#1DB954]'
-                        : 'border-[#333333] bg-[#181818] text-[#B3B3B3] hover:text-white'
+                        ? 'border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Có lời .LRC
@@ -532,7 +540,7 @@ export function App() {
                         e.target.value as 'title' | 'artist' | 'album' | 'plays' | 'recent',
                       )
                     }
-                    className="cursor-pointer rounded-full border border-[#333333] bg-[#181818] px-3 py-1.5 text-xs text-white focus:border-[#1DB954] focus:outline-none"
+                    className="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
                   >
                     <option value="title">Tên bài hát</option>
                     <option value="artist">Nghệ sĩ</option>
@@ -548,7 +556,7 @@ export function App() {
                         setSelectedArtist(null);
                         setSelectedAlbum(null);
                       }}
-                      className="flex cursor-pointer items-center gap-1 rounded-full bg-[#282828] px-2.5 py-1.5 text-xs text-white hover:bg-[#333333]"
+                      className="flex cursor-pointer items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
                     >
                       <X className="h-3 w-3" aria-hidden="true" /> Bỏ lọc
                     </button>
@@ -557,12 +565,12 @@ export function App() {
               </div>
 
               {tracks.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[#282828] p-8 text-center text-sm text-[#B3B3B3]">
+                <div className="rounded-md border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--text-secondary)]">
                   Không có bài hát nào khớp bộ lọc. Hãy thử từ khóa khác hoặc mở tab{' '}
                   <button
                     type="button"
                     onClick={() => setActiveTab({ kind: 'folders' })}
-                    className="cursor-pointer font-semibold text-[#1DB954] hover:underline"
+                    className="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
                   >
                     Thư mục nhạc
                   </button>{' '}
@@ -604,28 +612,28 @@ export function App() {
       {/* Add to Playlist Modal */}
       {trackToAdd && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Thêm vào Playlist"
         >
-          <div className="w-full max-w-sm rounded-lg border border-[#282828] bg-[#181818] p-5">
+          <div className="w-full max-w-sm rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">Thêm vào Playlist</h2>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Thêm vào Playlist</h2>
               <button
                 type="button"
                 onClick={() => setTrackToAdd(null)}
                 aria-label="Đóng"
-                className="cursor-pointer text-[#B3B3B3] hover:text-white"
+                className="cursor-pointer rounded p-1 text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-1 truncate text-xs text-[#B3B3B3]">{trackToAdd.title}</p>
+            <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{trackToAdd.title}</p>
 
-            <div className="mt-4 max-h-60 space-y-1 overflow-y-auto">
+            <div className="mt-3 max-h-60 space-y-1 overflow-y-auto">
               {playlists.length === 0 ? (
-                <p className="text-xs text-[#B3B3B3]">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Chưa có playlist nào. Hãy tạo playlist ở thanh bên trái trước nhé.
                 </p>
               ) : (
@@ -634,10 +642,10 @@ export function App() {
                     key={pl.id}
                     type="button"
                     onClick={() => void handleAddTrackToPlaylist(pl.id)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-2 text-left text-sm text-white hover:bg-[#282828]"
+                    className="flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-2 text-left text-sm text-[var(--text-primary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
                   >
                     <span className="truncate">{pl.name}</span>
-                    <span className="tabular-nums text-xs text-[#B3B3B3]">
+                    <span className="tabular-nums text-xs text-[var(--text-secondary)]">
                       {pl.trackCount} bài
                     </span>
                   </button>

@@ -20,7 +20,7 @@ interface VirtualizedTrackListProps {
   onMoveItem?: (index: number, direction: 'up' | 'down') => void;
 }
 
-const ROW_HEIGHT = 56;
+const ROW_HEIGHT = 52;
 
 export const VirtualizedTrackList = memo(function VirtualizedTrackList({
   items,
@@ -45,8 +45,8 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-[#282828] bg-[#181818]">
-      <div className="flex items-center gap-3 border-b border-[#282828] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#B3B3B3]">
+    <div className="flex min-h-0 flex-1 flex-col rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+      <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
         <span className="w-7 text-center">#</span>
         <span className="min-w-0 flex-1">Tiêu đề</span>
         <span className="hidden w-48 md:block">Album</span>
@@ -78,8 +78,8 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                   height: `${virtualRow.size}px`,
                   transform: `translateY(${virtualRow.start}px)`,
                 }}
-                className={`group flex items-center gap-3 border-b border-[#282828]/40 px-4 transition hover:bg-[#282828] ${
-                  isCurrent ? 'bg-[#282828]/80' : ''
+                className={`group flex items-center gap-3 border-b border-[var(--border-subtle)] px-3 transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)] ${
+                  isCurrent ? 'bg-[var(--bg-active)]' : ''
                 }`}
               >
                 <button
@@ -89,7 +89,7 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                 >
                   <span
                     className={`w-7 shrink-0 text-center tabular-nums text-xs ${
-                      isCurrent ? 'font-bold text-[#1DB954]' : 'text-[#B3B3B3]'
+                      isCurrent ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-secondary)]'
                     }`}
                   >
                     {virtualRow.index + 1}
@@ -99,37 +99,37 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                     src={track.coverHash ? `/api/covers/${track.coverHash}` : defaultCover}
                     alt=""
                     loading="lazy"
-                    className="h-10 w-10 shrink-0 rounded bg-[#282828] object-cover"
+                    className="h-9 w-9 shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-hover)] object-cover"
                   />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p
-                        className={`truncate text-sm font-medium ${
-                          isCurrent ? 'text-[#1DB954]' : 'text-white'
+                        className={`truncate text-[13px] font-medium ${
+                          isCurrent ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
                         }`}
                       >
                         {track.title}
                       </p>
                       {track.hasLrc && (
-                        <span className="shrink-0 rounded border border-[#333333] px-1 py-0.5 text-[10px] font-semibold text-[#B3B3B3]">
+                        <span className="shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.5 text-[9px] font-semibold tracking-wider text-[var(--text-secondary)]">
                           LRC
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-[#B3B3B3]">{track.artist}</p>
+                    <p className="truncate text-xs text-[var(--text-secondary)]">{track.artist}</p>
                   </div>
 
-                  <span className="hidden w-48 truncate text-xs text-[#B3B3B3] md:block">
+                  <span className="hidden w-48 truncate text-xs text-[var(--text-secondary)] md:block">
                     {track.album}
                   </span>
 
-                  <span className="w-14 shrink-0 text-right tabular-nums text-xs text-[#B3B3B3]">
+                  <span className="w-14 shrink-0 text-right tabular-nums text-xs text-[var(--text-secondary)]">
                     {formatTime(track.duration)}
                   </span>
                 </button>
 
-                <div className="flex w-24 shrink-0 items-center justify-end gap-1">
+                <div className="flex w-24 shrink-0 items-center justify-end gap-0.5">
                   {onToggleFavorite && (
                     <button
                       type="button"
@@ -140,14 +140,14 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                           : `Thích ${track.title}`
                       }
                       aria-pressed={track.isFavorite}
-                      className={`cursor-pointer rounded p-1.5 transition hover:bg-[#333333] ${
+                      className={`cursor-pointer rounded p-1.5 transition-colors duration-150 ease-out hover:bg-[var(--bg-active)] ${
                         track.isFavorite
-                          ? 'text-[#1DB954]'
-                          : 'text-[#B3B3B3] hover:text-white'
+                          ? 'text-[var(--accent)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       <Heart
-                        className={`h-4 w-4 ${track.isFavorite ? 'fill-current' : ''}`}
+                        className={`h-3.5 w-3.5 ${track.isFavorite ? 'fill-current' : ''}`}
                         aria-hidden="true"
                       />
                     </button>
@@ -160,7 +160,7 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                         disabled={virtualRow.index === 0}
                         onClick={() => onMoveItem(virtualRow.index, 'up')}
                         aria-label={`Di chuyển ${track.title} lên`}
-                        className="cursor-pointer rounded p-1 text-[#B3B3B3] hover:bg-[#333333] hover:text-white disabled:opacity-30"
+                        className="cursor-pointer rounded p-1 text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] disabled:opacity-30"
                       >
                         <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -169,7 +169,7 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                         disabled={virtualRow.index === items.length - 1}
                         onClick={() => onMoveItem(virtualRow.index, 'down')}
                         aria-label={`Di chuyển ${track.title} xuống`}
-                        className="cursor-pointer rounded p-1 text-[#B3B3B3] hover:bg-[#333333] hover:text-white disabled:opacity-30"
+                        className="cursor-pointer rounded p-1 text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] disabled:opacity-30"
                       >
                         <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -181,9 +181,9 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                       type="button"
                       onClick={() => onAddToPlaylist(track)}
                       aria-label={`Thêm ${track.title} vào playlist`}
-                      className="cursor-pointer rounded p-1.5 text-[#B3B3B3] transition hover:bg-[#333333] hover:text-white"
+                      className="cursor-pointer rounded p-1.5 text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)]"
                     >
-                      <ListPlus className="h-4 w-4" aria-hidden="true" />
+                      <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   )}
 
@@ -192,9 +192,9 @@ export const VirtualizedTrackList = memo(function VirtualizedTrackList({
                       type="button"
                       onClick={() => onRemoveFromPlaylist(playlistItemId)}
                       aria-label={`Xóa ${track.title} khỏi playlist`}
-                      className="cursor-pointer rounded p-1.5 text-[#B3B3B3] transition hover:bg-[#EF4444]/15 hover:text-[#EF4444]"
+                      className="cursor-pointer rounded p-1.5 text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-active)] hover:text-[var(--destructive)]"
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </div>

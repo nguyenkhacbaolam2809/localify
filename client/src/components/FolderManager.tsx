@@ -140,20 +140,20 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
   };
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Quản lý thư mục nhạc</h1>
-        <p className="mt-1 text-sm text-[#B3B3B3]">
+        <h1 className="text-xl font-semibold tracking-tight">Quản lý thư mục nhạc</h1>
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
           Thêm đường dẫn thư mục trên máy để quét đệ quy file MP3, FLAC, WAV, OGG, M4A. Localify chỉ đọc metadata, không chỉnh sửa file gốc.
         </p>
       </div>
 
       <form
         onSubmit={handleAddFolder}
-        className="grid gap-3 rounded-lg border border-[#282828] bg-[#181818] p-4 md:grid-cols-[1fr_200px_auto]"
+        className="grid gap-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 md:grid-cols-[1fr_200px_auto]"
       >
         <div>
-          <label htmlFor="folder-path" className="mb-1 block text-xs font-medium text-[#B3B3B3]">
+          <label htmlFor="folder-path" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
             Đường dẫn thư mục tuyệt đối
           </label>
           <input
@@ -162,13 +162,13 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
             value={folderPath}
             onChange={(e) => setFolderPath(e.target.value)}
             placeholder="/home/user/Music"
-            className="w-full rounded-md border border-[#333333] bg-[#121212] px-3 py-2 text-sm text-white placeholder-[#737373] focus:border-[#1DB954] focus:outline-none"
+            className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
             required
           />
         </div>
 
         <div>
-          <label htmlFor="folder-name" className="mb-1 block text-xs font-medium text-[#B3B3B3]">
+          <label htmlFor="folder-name" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
             Tên gợi nhớ (tuỳ chọn)
           </label>
           <input
@@ -177,7 +177,7 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
             value={folderName}
             onChange={(e) => setFolderName(e.target.value)}
             placeholder="Nhạc Lossless"
-            className="w-full rounded-md border border-[#333333] bg-[#121212] px-3 py-2 text-sm text-white placeholder-[#737373] focus:border-[#1DB954] focus:outline-none"
+            className="w-full rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
@@ -185,7 +185,7 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[#1DB954] px-4 py-2 text-sm font-semibold text-black transition hover:bg-[#1ED760] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded bg-[var(--accent)] px-4 py-1.5 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 ease-out hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -198,18 +198,18 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
       </form>
 
       {scanStatus?.status === 'scanning' && (
-        <div className="rounded-lg border border-[#282828] bg-[#181818] p-3 text-sm text-[#B3B3B3]">
+        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--text-secondary)]">
           <div className="flex items-center justify-between">
             <span>
-              Đang quét: <strong className="text-white">{scanStatus.currentFile ?? '...'}</strong>
+              Đang quét: <strong className="text-[var(--text-primary)]">{scanStatus.currentFile ?? '...'}</strong>
             </span>
             <span className="tabular-nums text-xs">
               {scanStatus.processedFiles} / {scanStatus.totalFiles}
             </span>
           </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#282828]">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--bg-hover)]">
             <div
-              className="h-full bg-[#1DB954] transition-all"
+              className="h-full bg-[var(--accent)] transition-all duration-150 ease-out"
               style={{
                 width:
                   scanStatus.totalFiles > 0
@@ -222,30 +222,30 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
       )}
 
       {message && (
-        <p className="rounded-md border border-[#1DB954]/40 bg-[#1DB954]/10 px-3 py-2 text-sm text-[#1ED760]">
+        <p className="rounded border border-[var(--accent)]/40 bg-[var(--accent-tint)] px-3 py-2 text-xs text-[var(--accent)]">
           {message}
         </p>
       )}
 
       {error && (
-        <p className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-sm text-[#EF4444]">
+        <p className="rounded border border-[var(--destructive)]/40 bg-[var(--destructive)]/10 px-3 py-2 text-xs text-[var(--destructive)]">
           {error}
         </p>
       )}
 
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#B3B3B3]">
-          Thư mục đã thêm ({folders.length})
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Thư mục đã thêm (<span className="tabular-nums">{folders.length}</span>)
         </h2>
 
         {loading ? (
-          <p className="text-sm text-[#B3B3B3]">Đang tải...</p>
+          <p className="text-sm text-[var(--text-secondary)]">Đang tải...</p>
         ) : folders.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#282828] p-6 text-center text-sm text-[#B3B3B3]">
+          <div className="rounded-md border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--text-secondary)]">
             Chưa có thư mục nhạc nào. Nhập đường dẫn ở trên để bắt đầu quét thư viện offline.
           </div>
         ) : (
-          <ul className="divide-y divide-[#282828] rounded-lg border border-[#282828] bg-[#181818]">
+          <ul className="divide-y divide-[var(--border-subtle)] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
             {folders.map((folder) => {
               const isRescanning = rescanningId === folder.id;
               return (
@@ -254,9 +254,9 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
                   className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-white">{folder.name}</p>
-                    <p className="truncate text-xs text-[#B3B3B3]">{folder.path}</p>
-                    <p className="mt-1 tabular-nums text-xs text-[#737373]">
+                    <p className="truncate text-sm font-medium text-[var(--text-primary)]">{folder.name}</p>
+                    <p className="truncate text-xs text-[var(--text-secondary)]">{folder.path}</p>
+                    <p className="mt-1 tabular-nums text-xs text-[var(--text-muted)]">
                       {folder.trackCount} bài hát
                       {folder.lastScannedAt
                         ? ` · Quét lần cuối: ${new Date(folder.lastScannedAt).toLocaleString('vi-VN')}`
@@ -270,7 +270,7 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
                       onClick={() => void handleRescan(folder)}
                       disabled={isRescanning || submitting}
                       aria-label={`Quét lại ${folder.name}`}
-                      className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[#333333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#282828] disabled:opacity-50"
+                      className="flex cursor-pointer items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)] disabled:opacity-50"
                     >
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${isRescanning ? 'animate-spin' : ''}`}
@@ -284,7 +284,7 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
                       onClick={() => void handleRemove(folder)}
                       disabled={isRescanning || submitting}
                       aria-label={`Gỡ thư mục ${folder.name}`}
-                      className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[#333333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-[#EF4444] transition hover:bg-[#EF4444]/10 disabled:opacity-50"
+                      className="flex cursor-pointer items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--destructive)] transition-colors duration-150 ease-out hover:bg-[var(--destructive)]/10 disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Gỡ</span>
