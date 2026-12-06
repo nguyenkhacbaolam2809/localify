@@ -92,15 +92,15 @@ export function RightPanel({
   }, [activeLineIndex, activeTab]);
 
   const tabClass = (tab: RightTab) =>
-    `cursor-pointer border-b-2 pb-2 text-xs font-semibold uppercase tracking-wider transition ${
+    `cursor-pointer border-b-2 pb-2 text-[11px] font-semibold uppercase tracking-wider transition-colors duration-150 ease-out ${
       activeTab === tab
-        ? 'border-[#1DB954] text-white'
-        : 'border-transparent text-[#B3B3B3] hover:text-white'
+        ? 'border-[var(--accent)] text-[var(--text-primary)]'
+        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
     }`;
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col rounded-lg bg-[#121212] p-4">
-      <div className="flex items-center gap-5 border-b border-[#282828]">
+    <aside className="flex w-80 shrink-0 flex-col rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      <div className="flex items-center gap-5 border-b border-[var(--border-subtle)]">
         <button type="button" onClick={() => onTabChange('queue')} className={tabClass('queue')}>
           Queue
         </button>
@@ -114,14 +114,14 @@ export function RightPanel({
 
       {/* Queue Tab */}
       {activeTab === 'queue' && (
-        <div className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto">
+        <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto">
           {currentTrack ? (
             <>
               <div>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#B3B3B3]">
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Đang phát
                 </p>
-                <div className="flex items-center gap-2.5 rounded-md bg-[#181818] p-2">
+                <div className="flex items-center gap-2.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2">
                   <img
                     src={
                       currentTrack.coverHash
@@ -129,22 +129,24 @@ export function RightPanel({
                         : defaultCover
                     }
                     alt=""
-                    className="h-10 w-10 rounded object-cover"
+                    className="h-10 w-10 rounded border border-[var(--border-subtle)] object-cover"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[#1DB954]">
+                    <p className="truncate text-sm font-medium text-[var(--accent)]">
                       {currentTrack.title}
                     </p>
-                    <p className="truncate text-xs text-[#B3B3B3]">{currentTrack.artist}</p>
+                    <p className="truncate text-xs text-[var(--text-secondary)]">
+                      {currentTrack.artist}
+                    </p>
                   </div>
                 </div>
               </div>
 
               <div>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#B3B3B3]">
-                  Tiếp theo ({Math.max(0, queue.length - currentIndex - 1)})
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Tiếp theo (<span className="tabular-nums">{Math.max(0, queue.length - currentIndex - 1)}</span>)
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {queue.slice(currentIndex + 1).map((t, offset) => {
                     const idx = currentIndex + 1 + offset;
                     return (
@@ -152,16 +154,20 @@ export function RightPanel({
                         key={`${t.id}-${idx}`}
                         type="button"
                         onClick={() => onJumpToQueueIndex(idx)}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-[#282828]"
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded p-1.5 text-left transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
                       >
                         <img
                           src={t.coverHash ? `/api/covers/${t.coverHash}` : defaultCover}
                           alt=""
-                          className="h-8 w-8 rounded object-cover"
+                          className="h-8 w-8 rounded border border-[var(--border-subtle)] object-cover"
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-white">{t.title}</p>
-                          <p className="truncate text-[11px] text-[#B3B3B3]">{t.artist}</p>
+                          <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                            {t.title}
+                          </p>
+                          <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                            {t.artist}
+                          </p>
                         </div>
                       </button>
                     );
@@ -170,25 +176,28 @@ export function RightPanel({
               </div>
             </>
           ) : (
-            <p className="text-sm text-[#B3B3B3]">Chọn một bài hát để xem hàng đợi phát.</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Chọn một bài hát để xem hàng đợi phát.
+            </p>
           )}
         </div>
       )}
 
       {/* Lyrics Tab */}
       {activeTab === 'lyrics' && (
-        <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
           {!currentTrack ? (
-            <p className="text-sm text-[#B3B3B3]">Chưa có bài hát đang phát.</p>
+            <p className="text-xs text-[var(--text-secondary)]">Chưa có bài hát đang phát.</p>
           ) : lyricsLoading ? (
-            <p className="text-sm text-[#B3B3B3]">Đang tải lời bài hát...</p>
+            <p className="text-xs text-[var(--text-secondary)]">Đang tải lời bài hát...</p>
           ) : !lyrics || lyrics.lines.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#282828] p-4 text-xs leading-relaxed text-[#B3B3B3]">
-              Bài hát này chưa có file lời <code className="text-white">.lrc</code>. Hãy đặt file{' '}
-              <code className="text-white">.lrc</code> cùng tên trong thư mục chứa bài hát rồi quét lại.
+            <div className="rounded border border-dashed border-[var(--border-strong)] p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              Bài hát này chưa có file lời <code className="text-[var(--text-primary)]">.lrc</code>. Hãy
+              đặt file <code className="text-[var(--text-primary)]">.lrc</code> cùng tên trong thư mục
+              chứa bài hát rồi quét lại.
             </div>
           ) : (
-            <div className="space-y-2 py-4">
+            <div className="space-y-1.5 py-2">
               {lyrics.lines.map((line, idx) => {
                 const isActive = idx === activeLineIndex;
                 return (
@@ -199,12 +208,12 @@ export function RightPanel({
                     onClick={() => {
                       if (lyrics.synced) onSeek(line.time);
                     }}
-                    className={`block w-full cursor-pointer rounded px-2 py-1 text-left text-sm leading-relaxed transition ${
+                    className={`block w-full cursor-pointer rounded px-2 py-1 text-left text-sm leading-relaxed transition-colors duration-150 ease-out ${
                       isActive
-                        ? 'font-bold text-[#1DB954]'
+                        ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
                         : idx < activeLineIndex
-                          ? 'text-[#737373] hover:text-white'
-                          : 'text-[#B3B3B3] hover:text-white'
+                          ? 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {line.text || '♪'}
@@ -218,11 +227,13 @@ export function RightPanel({
 
       {/* Equalizer 10-band Tab */}
       {activeTab === 'eq' && (
-        <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-[#1DB954]" aria-hidden="true" />
-              <span className="text-sm font-semibold text-white">10-Band EQ</span>
+              <Sliders className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+                10-Band EQ
+              </span>
             </div>
 
             <button
@@ -231,10 +242,10 @@ export function RightPanel({
               aria-checked={eqEnabled}
               aria-label="Bật tắt Equalizer"
               onClick={onToggleEq}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
+              className={`cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ease-out ${
                 eqEnabled
-                  ? 'bg-[#1DB954] text-black'
-                  : 'border border-[#333333] bg-[#181818] text-[#B3B3B3]'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                  : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {eqEnabled ? 'ON' : 'OFF'}
@@ -246,7 +257,7 @@ export function RightPanel({
               aria-label="Chọn EQ Preset"
               value={eqPreset}
               onChange={(e) => onSelectEqPreset(e.target.value)}
-              className="flex-1 cursor-pointer rounded-md border border-[#333333] bg-[#181818] px-2.5 py-1.5 text-xs text-white focus:border-[#1DB954] focus:outline-none"
+              className="flex-1 cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
             >
               {Object.keys(EQ_PRESETS).map((name) => (
                 <option key={name} value={name}>
@@ -259,16 +270,16 @@ export function RightPanel({
             <button
               type="button"
               onClick={onResetEq}
-              className="cursor-pointer rounded-md border border-[#333333] bg-[#181818] px-2.5 py-1.5 text-xs text-[#B3B3B3] hover:text-white"
+              className="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               Reset
             </button>
           </div>
 
-          <div className="grid grid-cols-5 gap-x-2 gap-y-3 rounded-lg border border-[#282828] bg-[#181818] p-3">
+          <div className="grid grid-cols-5 gap-x-2 gap-y-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
             {EQ_LABELS.map((label, idx) => (
               <div key={label} className="flex flex-col items-center gap-1">
-                <span className="tabular-nums text-[10px] text-[#B3B3B3]">
+                <span className="tabular-nums text-[10px] text-[var(--text-secondary)]">
                   {eqGains[idx] > 0 ? `+${eqGains[idx]}` : eqGains[idx]}
                 </span>
                 <input
@@ -280,9 +291,9 @@ export function RightPanel({
                   value={eqGains[idx]}
                   onChange={(e) => onSetBandGain(idx, Number(e.target.value))}
                   style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
-                  className="h-24 w-4 cursor-pointer accent-[#1DB954]"
+                  className="h-24 w-4 cursor-pointer accent-[var(--accent)]"
                 />
-                <span className="tabular-nums text-[10px] font-medium text-[#737373]">
+                <span className="tabular-nums text-[10px] font-medium text-[var(--text-muted)]">
                   {label}
                 </span>
               </div>

@@ -49,27 +49,27 @@ export function SmartPlaylistView({
     kind === 'favorites' ? Heart : kind === 'most-played' ? Flame : Sparkles;
 
   if (loading && !data) {
-    return <p className="text-sm text-[#B3B3B3]">Đang tải Smart Playlist...</p>;
+    return <p className="text-sm text-[var(--text-secondary)]">Đang tải Smart Playlist...</p>;
   }
 
   if (!data) {
-    return <p className="text-sm text-[#EF4444]">Không tải được Smart Playlist.</p>;
+    return <p className="text-sm text-[var(--destructive)]">Không tải được Smart Playlist.</p>;
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-[#282828] bg-[#181818] p-5">
+    <section className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
         <div className="flex items-center gap-4">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#1DB954]/30 to-[#282828]">
-            <Icon className="h-9 w-9 text-[#1DB954]" aria-hidden="true" />
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--accent-tint)]">
+            <Icon className="h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1DB954]">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
               Smart Playlist
             </p>
-            <h1 className="text-2xl font-bold tracking-tight text-white">{data.title}</h1>
-            <p className="mt-1 text-xs text-[#B3B3B3]">{data.description}</p>
-            <p className="mt-1 tabular-nums text-xs text-[#737373]">
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">{data.title}</h1>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{data.description}</p>
+            <p className="mt-1 tabular-nums text-xs text-[var(--text-muted)]">
               {data.tracks.length} bài hát
             </p>
           </div>
@@ -79,14 +79,14 @@ export function SmartPlaylistView({
           type="button"
           disabled={data.tracks.length === 0}
           onClick={() => onPlayAll(data.tracks[0], data.tracks)}
-          className="flex cursor-pointer items-center gap-1.5 rounded-full bg-[#1DB954] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#1ED760] disabled:opacity-40"
+          className="flex cursor-pointer items-center gap-1.5 rounded bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-accent)] transition-colors duration-150 ease-out hover:bg-[var(--accent-hover)] disabled:opacity-40"
         >
           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" /> Phát tất cả
         </button>
       </div>
 
       {data.tracks.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#282828] p-8 text-center text-sm text-[#B3B3B3]">
+        <div className="rounded-md border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--text-secondary)]">
           {kind === 'favorites'
             ? 'Chưa có bài hát yêu thích nào. Hãy bấm biểu tượng trái tim bên cạnh bài hát.'
             : kind === 'most-played'
