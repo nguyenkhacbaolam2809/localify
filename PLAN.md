@@ -58,6 +58,11 @@ Tài liệu này chia lộ trình xây dựng **Localify** thành 6 giai đoạn
 - [x] **Frontend:** Nút tim đồng bộ trên danh sách & Player Bar, cùng `SmartPlaylistView.tsx`.
 - [x] **Test:** Integration tests cho Favorites và Smart Playlists.
 
+### Slice 6 — Tìm kiếm YouTube & Tải MP3 Offline (`yt-dlp` + `ffmpeg`) *(Hoàn thành)*
+- [x] **Backend:** `GET /api/yt/health`, `GET /api/yt/search` (`spawn` an toàn, timeout 15s), `POST /api/yt/download`, SSE `GET /api/yt/progress/:jobId` (`reply.hijack()`), `DELETE /api/yt/download/:jobId` (hủy & dọn `.part`), và tự động gọi `indexAudioFile` lưu metadata/cover vào SQLite.
+- [x] **Frontend:** `YouTubeDownloader.tsx` (cảnh báo thiếu `yt-dlp`/`ffmpeg`, skeleton tìm kiếm, thanh tiến độ SSE, nút Hủy & Phát ngay).
+- [x] **Test:** Unit test `parseYtSearchOutput`, `parseYtProgressLine`, `validateYouTubeUrl` và kiểm thử Playwright trên `localhost`.
+
 ---
 
 ## Giai đoạn 5: Kiểm thử thực tế (E2E) & Tối ưu hiệu năng *(Hoàn thành)*

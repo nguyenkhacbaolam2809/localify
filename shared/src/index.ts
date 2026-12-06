@@ -128,3 +128,37 @@ export interface HealthResponse {
   };
   timestamp: number;
 }
+
+export interface YtHealthResponse {
+  ytDlp: boolean;
+  ffmpeg: boolean;
+  ytDlpVersion: string | null;
+  ready: boolean;
+}
+
+export interface YtSearchResult {
+  id: string;
+  title: string;
+  channel: string;
+  duration: number;
+  thumbnail: string | null;
+  url: string;
+}
+
+export type YtJobStatus =
+  | 'queued'
+  | 'downloading'
+  | 'processing'
+  | 'completed'
+  | 'error'
+  | 'cancelled';
+
+export interface YtDownloadJob {
+  jobId: string;
+  url: string;
+  title: string;
+  status: YtJobStatus;
+  progress: number;
+  error?: string;
+  track?: Track;
+}

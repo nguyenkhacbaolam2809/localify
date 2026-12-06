@@ -11,6 +11,8 @@ import { historyRoutes } from './routes/history.js';
 import { trackRoutes } from './routes/tracks.js';
 import { playlistRoutes } from './routes/playlists.js';
 import { lyricsRoutes } from './routes/lyrics.js';
+import { youtubeRoutes } from './routes/youtube.js';
+import { shutdownAllYtJobs } from './services/youtube.js';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -32,6 +34,7 @@ await fastify.register(historyRoutes);
 await fastify.register(trackRoutes);
 await fastify.register(playlistRoutes);
 await fastify.register(lyricsRoutes);
+await fastify.register(youtubeRoutes);
 
 fastify.get<{ Reply: HealthResponse }>('/api/health', async () => {
   const [folderCount] = await db.select({ count: sql<number>`count(*)` }).from(folders);
@@ -52,6 +55,7 @@ fastify.get<{ Reply: HealthResponse }>('/api/health', async () => {
 
 const shutdown = async () => {
   fastify.log.info('Shutting down Localify server...');
+  shutdownAllYtJobs();
   await fastify.close();
   sqlite.close();
   process.exit(0);

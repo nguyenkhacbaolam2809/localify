@@ -12,6 +12,7 @@ import {
   Sparkles,
   Users,
   X,
+  Youtube,
 } from 'lucide-react';
 import type {
   AlbumSummary,
@@ -28,6 +29,7 @@ import { PlaylistView } from './components/PlaylistView';
 import { RightPanel, type RightTab } from './components/RightPanel';
 import { SmartPlaylistView } from './components/SmartPlaylistView';
 import { VirtualizedTrackList } from './components/VirtualizedTrackList';
+import { YouTubeDownloader } from './components/YouTubeDownloader';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useWebAudioEq } from './hooks/useWebAudioEq';
 
@@ -37,6 +39,7 @@ type ActiveTab =
   | { kind: 'albums' }
   | { kind: 'recent' }
   | { kind: 'folders' }
+  | { kind: 'youtube' }
   | { kind: 'smart'; smartKind: SmartPlaylistKind }
   | { kind: 'playlist'; playlistId: number };
 
@@ -237,6 +240,14 @@ export function App() {
               <FolderOpen className="h-4 w-4" aria-hidden="true" />
               <span>Thư mục nhạc</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab({ kind: 'youtube' })}
+              className={navClass(activeTab.kind === 'youtube')}
+            >
+              <Youtube className="h-4 w-4 text-[#1DB954]" aria-hidden="true" />
+              <span>Tải từ YouTube</span>
+            </button>
           </nav>
 
           {/* Smart Playlists Section */}
@@ -348,6 +359,17 @@ export function App() {
                 }}
               />
             </div>
+          )}
+
+          {activeTab.kind === 'youtube' && (
+            <YouTubeDownloader
+              onTrackDownloaded={() => {
+                void fetchTracks();
+                void fetchCollections();
+                setRefreshSignal((s) => s + 1);
+              }}
+              onPlayTrack={(track) => player.playTrack(track, [track, ...tracks])}
+            />
           )}
 
           {activeTab.kind === 'smart' && (
