@@ -30,8 +30,19 @@ export interface Track {
   lrcPath: string | null;
   playCount: number;
   lastPlayedAt: number | null;
+  isFavorite: boolean;
+  favoritedAt: number | null;
   createdAt: number;
   updatedAt: number;
+}
+
+export type SmartPlaylistKind = 'favorites' | 'most-played' | 'recently-added';
+
+export interface SmartPlaylistResponse {
+  kind: SmartPlaylistKind;
+  title: string;
+  description: string;
+  tracks: Track[];
 }
 
 export interface Playlist {

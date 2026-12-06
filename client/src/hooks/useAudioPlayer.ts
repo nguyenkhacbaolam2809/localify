@@ -37,6 +37,7 @@ export function formatTime(seconds: number): string {
 
 export function useAudioPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
   const [queue, setQueue] = useState<Track[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(-1);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -46,12 +47,15 @@ export function useAudioPlayer() {
   const [isMuted, setIsMuted] = useState<boolean>(readStoredMuted);
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<RepeatMode>('off');
+  const [playbackRate, setPlaybackRateState] = useState<number>(1);
+  const [sleepSecondsLeft, setSleepSecondsLeft] = useState<number | null>(null);
+  const [sleepOnTrackEnd, setSleepOnTrackEnd] = useState(false);
 
   const currentTrack = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
 
   // Keep latest state in refs for event listeners
-  const stateRef = useRef({ queue, currentIndex, shuffle, repeat });
-  stateRef.current = { queue, currentIndex, shuffle, repeat };
+  const stateRef = useRef({ queue, currentIndex, shuffle, repeat, sleepOnTrackEnd });
+  stateRef.current = { queue, currentIndex, shuffle, repeat, sleepOnTrackEnd };
 
   const recordHistory = useCallback((trackId: number, durationListened = 0) => {
     void fetch('/api/history', {
@@ -138,7 +142,10 @@ export function useAudioPlayer() {
     audio.preload = 'metadata';
     audio.volume = volume;
     audio.muted = isMuted;
+    audio.playbackRate = playbackRate;
+    audio.preservesPitch = true;
     audioRef.current = audio;
+    setAudioElement(audio);
 
     const onTimeUpdate = () => setCurrentTime(audio.currentTime);
     const onLoadedMetadata = () => {
@@ -149,6 +156,11 @@ export function useAudioPlayer() {
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
     const onEnded = () => {
+      if (stateRef.current.sleepOnTrackEnd) {
+        setSleepOnTrackEnd(false);
+        setIsPlaying(false);
+        return;
+      }
       if (stateRef.current.repeat === 'one') {
         audio.currentTime = 0;
         void audio.play();
@@ -241,7 +253,64 @@ export function useAudioPlayer() {
     setRepeat((prev) => (prev === 'off' ? 'all' : prev === 'all' ? 'one' : 'off'));
   }, []);
 
+  const setPlaybackRate = useCallback((rate: number) => {
+    const clamped = Math.max(0.5, Math.min(2, Number(rate.toFixed(2))));
+    setPlaybackRateState(clamped);
+    if (audioRef.current) {
+      audioRef.current.playbackRate = clamped;
+      audioRef.current.preservesPitch = true;
+    }
+  }, []);
+
+  const jumpToQueueIndex = useCallback(
+    (index: number) => {
+      if (index >= 0 && index < queue.length) {
+        loadAndPlayIndex(index, queue);
+      }
+    },
+    [loadAndPlayIndex, queue],
+  );
+
+  const startSleepTimer = useCallback((minutes: number | 'end') => {
+    if (minutes === 'end') {
+      setSleepSecondsLeft(null);
+      setSleepOnTrackEnd(true);
+      return;
+    }
+    setSleepOnTrackEnd(false);
+    setSleepSecondsLeft(Math.max(1, Math.round(minutes * 60)));
+  }, []);
+
+  const cancelSleepTimer = useCallback(() => {
+    setSleepSecondsLeft(null);
+    setSleepOnTrackEnd(false);
+  }, []);
+
+  const updateTrackInQueue = useCallback((updated: Track) => {
+    setQueue((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+  }, []);
+
+  useEffect(() => {
+    if (sleepSecondsLeft === null) return;
+    if (sleepSecondsLeft <= 0) {
+      const audio = audioRef.current;
+      if (audio && !audio.paused) {
+        audio.pause();
+      }
+      setSleepSecondsLeft(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setSleepSecondsLeft((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [sleepSecondsLeft]);
+
   return {
+    audioElement,
+    queue,
+    currentIndex,
     currentTrack,
     isPlaying,
     currentTime,
@@ -250,6 +319,9 @@ export function useAudioPlayer() {
     isMuted,
     shuffle,
     repeat,
+    playbackRate,
+    sleepSecondsLeft,
+    sleepOnTrackEnd,
     playTrack,
     togglePlay,
     seek,
@@ -259,5 +331,10 @@ export function useAudioPlayer() {
     toggleMute,
     toggleShuffle,
     cycleRepeat,
+    setPlaybackRate,
+    jumpToQueueIndex,
+    startSleepTimer,
+    cancelSleepTimer,
+    updateTrackInQueue,
   };
 }

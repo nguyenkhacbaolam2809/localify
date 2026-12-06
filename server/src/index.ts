@@ -10,6 +10,7 @@ import { streamRoutes } from './routes/stream.js';
 import { historyRoutes } from './routes/history.js';
 import { trackRoutes } from './routes/tracks.js';
 import { playlistRoutes } from './routes/playlists.js';
+import { lyricsRoutes } from './routes/lyrics.js';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -30,6 +31,7 @@ await fastify.register(streamRoutes);
 await fastify.register(historyRoutes);
 await fastify.register(trackRoutes);
 await fastify.register(playlistRoutes);
+await fastify.register(lyricsRoutes);
 
 fastify.get<{ Reply: HealthResponse }>('/api/health', async () => {
   const [folderCount] = await db.select({ count: sql<number>`count(*)` }).from(folders);

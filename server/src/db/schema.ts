@@ -36,6 +36,8 @@ export const tracks = sqliteTable(
     lrcPath: text('lrc_path'),
     playCount: integer('play_count').notNull().default(0),
     lastPlayedAt: integer('last_played_at'),
+    isFavorite: integer('is_favorite').notNull().default(0),
+    favoritedAt: integer('favorited_at'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -44,6 +46,7 @@ export const tracks = sqliteTable(
     index('idx_tracks_title').on(table.title),
     index('idx_tracks_artist').on(table.artist),
     index('idx_tracks_album').on(table.album),
+    index('idx_tracks_favorite').on(table.isFavorite),
   ],
 );
 

@@ -59,6 +59,8 @@ export function ensureSchema(): void {
       lrc_path TEXT,
       play_count INTEGER NOT NULL DEFAULT 0,
       last_played_at INTEGER,
+      is_favorite INTEGER NOT NULL DEFAULT 0,
+      favorited_at INTEGER,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -96,4 +98,15 @@ export function ensureSchema(): void {
 
     CREATE INDEX IF NOT EXISTS idx_play_history_played_at ON play_history(played_at DESC);
   `);
+
+  // Migrate existing SQLite databases created before Slice 5
+  const trackCols = sqlite.prepare(`PRAGMA table_info(tracks)`).all() as Array<{ name: string }>;
+  const colNames = new Set(trackCols.map((c) => c.name));
+  if (!colNames.has('is_favorite')) {
+    sqlite.exec(`ALTER TABLE tracks ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;`);
+  }
+  if (!colNames.has('favorited_at')) {
+    sqlite.exec(`ALTER TABLE tracks ADD COLUMN favorited_at INTEGER;`);
+  }
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_tracks_favorite ON tracks(is_favorite);`);
 }

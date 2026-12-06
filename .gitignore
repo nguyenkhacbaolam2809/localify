@@ -7,3 +7,5 @@ server/data/
 server/cache/
 .env
 .DS_Store
+.playwright-mcp/
+*.tsbuildinfo

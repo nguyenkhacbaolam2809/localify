@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AudioWaveform,
   Clock,
   Disc3,
+  Flame,
   FolderOpen,
+  Heart,
   Library,
-  ListMusic,
-  Mic2,
   Plus,
   Search,
-  Sliders,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -18,14 +18,18 @@ import type {
   ArtistSummary,
   PlayHistoryItem,
   PlaylistSummary,
+  SmartPlaylistKind,
   Track,
 } from '@localify/shared';
 import defaultCover from './assets/default-cover.svg';
 import { FolderManager } from './components/FolderManager';
 import { PlayerBar } from './components/PlayerBar';
 import { PlaylistView } from './components/PlaylistView';
+import { RightPanel, type RightTab } from './components/RightPanel';
+import { SmartPlaylistView } from './components/SmartPlaylistView';
 import { VirtualizedTrackList } from './components/VirtualizedTrackList';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
+import { useWebAudioEq } from './hooks/useWebAudioEq';
 
 type ActiveTab =
   | { kind: 'library' }
@@ -33,6 +37,7 @@ type ActiveTab =
   | { kind: 'albums' }
   | { kind: 'recent' }
   | { kind: 'folders' }
+  | { kind: 'smart'; smartKind: SmartPlaylistKind }
   | { kind: 'playlist'; playlistId: number };
 
 export function App() {
@@ -56,8 +61,34 @@ export function App() {
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [trackToAdd, setTrackToAdd] = useState<Track | null>(null);
+  const [rightTab, setRightTab] = useState<RightTab>('queue');
+  const [refreshSignal, setRefreshSignal] = useState(0);
 
   const player = useAudioPlayer();
+  const eq = useWebAudioEq(player.audioElement, player.isPlaying);
+
+  const libraryItems = useMemo(() => tracks.map((track) => ({ track })), [tracks]);
+  const handlePlayFromLibrary = useCallback(
+    (track: Track) => player.playTrack(track, tracks),
+    [player.playTrack, tracks],
+  );
+  const handleOpenAddModal = useCallback((track: Track) => setTrackToAdd(track), []);
+
+  const handleToggleFavorite = useCallback(
+    async (track: Track) => {
+      const res = await fetch(`/api/tracks/${track.id}/favorite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ favorite: !track.isFavorite }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { track: Track };
+      setTracks((prev) => prev.map((t) => (t.id === data.track.id ? data.track : t)));
+      player.updateTrackInQueue(data.track);
+      setRefreshSignal((s) => s + 1);
+    },
+    [player.updateTrackInQueue],
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -208,8 +239,47 @@ export function App() {
             </button>
           </nav>
 
+          {/* Smart Playlists Section */}
+          <div className="mt-4 border-t border-[#282828] pt-3">
+            <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-[#B3B3B3]">
+              Smart Playlists
+            </p>
+            <div className="space-y-0.5 text-xs font-medium text-[#B3B3B3]">
+              <button
+                type="button"
+                onClick={() => setActiveTab({ kind: 'smart', smartKind: 'favorites' })}
+                className={navClass(
+                  activeTab.kind === 'smart' && activeTab.smartKind === 'favorites',
+                )}
+              >
+                <Heart className="h-3.5 w-3.5 text-[#1DB954]" aria-hidden="true" />
+                <span>Bài hát yêu thích</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab({ kind: 'smart', smartKind: 'most-played' })}
+                className={navClass(
+                  activeTab.kind === 'smart' && activeTab.smartKind === 'most-played',
+                )}
+              >
+                <Flame className="h-3.5 w-3.5 text-[#1DB954]" aria-hidden="true" />
+                <span>Nghe nhiều nhất</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab({ kind: 'smart', smartKind: 'recently-added' })}
+                className={navClass(
+                  activeTab.kind === 'smart' && activeTab.smartKind === 'recently-added',
+                )}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#1DB954]" aria-hidden="true" />
+                <span>Mới thêm gần đây</span>
+              </button>
+            </div>
+          </div>
+
           {/* Playlists Section */}
-          <div className="mt-6 flex min-h-0 flex-1 flex-col border-t border-[#282828] pt-4">
+          <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-[#282828] pt-3">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#B3B3B3]">
                 Playlists
@@ -280,11 +350,24 @@ export function App() {
             </div>
           )}
 
+          {activeTab.kind === 'smart' && (
+            <SmartPlaylistView
+              kind={activeTab.smartKind}
+              currentTrackId={player.currentTrack?.id ?? null}
+              refreshSignal={refreshSignal}
+              onPlayAll={(track, list) => player.playTrack(track, list)}
+              onToggleFavorite={(track) => void handleToggleFavorite(track)}
+              onAddToPlaylist={handleOpenAddModal}
+            />
+          )}
+
           {activeTab.kind === 'playlist' && (
             <PlaylistView
               playlistId={activeTab.playlistId}
               currentTrackId={player.currentTrack?.id ?? null}
+              refreshSignal={refreshSignal}
               onPlayAll={(track, list) => player.playTrack(track, list)}
+              onToggleFavorite={(track) => void handleToggleFavorite(track)}
               onPlaylistChanged={() => void fetchCollections()}
               onPlaylistDeleted={() => {
                 void fetchCollections();
@@ -370,6 +453,7 @@ export function App() {
                       history.map((h) => h.track).filter((t): t is Track => Boolean(t)),
                     )
                   }
+                  onToggleFavorite={(track) => void handleToggleFavorite(track)}
                   onAddToPlaylist={(track) => setTrackToAdd(track)}
                 />
               )}
@@ -464,10 +548,11 @@ export function App() {
                 </div>
               ) : (
                 <VirtualizedTrackList
-                  items={tracks.map((track) => ({ track }))}
+                  items={libraryItems}
                   currentTrackId={player.currentTrack?.id ?? null}
-                  onPlay={(track) => player.playTrack(track, tracks)}
-                  onAddToPlaylist={(track) => setTrackToAdd(track)}
+                  onPlay={handlePlayFromLibrary}
+                  onToggleFavorite={(track) => void handleToggleFavorite(track)}
+                  onAddToPlaylist={handleOpenAddModal}
                 />
               )}
             </section>
@@ -475,22 +560,23 @@ export function App() {
         </main>
 
         {/* Right Panel */}
-        <aside className="hidden w-80 shrink-0 flex-col rounded-lg bg-[#121212] p-4 xl:flex">
-          <div className="flex items-center gap-4 border-b border-[#282828] pb-3 text-xs font-semibold uppercase tracking-wider text-[#B3B3B3]">
-            <span className="flex items-center gap-1.5 text-white">
-              <ListMusic className="h-4 w-4" aria-hidden="true" /> Queue
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Mic2 className="h-4 w-4" aria-hidden="true" /> Lyrics
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Sliders className="h-4 w-4" aria-hidden="true" /> EQ
-            </span>
-          </div>
-          <p className="mt-4 text-sm text-[#B3B3B3]">
-            Sẵn sàng cho Slice 4 (Equalizer 10-band, Lyrics .lrc, Speed & Sleep Timer).
-          </p>
-        </aside>
+        <RightPanel
+          activeTab={rightTab}
+          onTabChange={setRightTab}
+          queue={player.queue}
+          currentIndex={player.currentIndex}
+          currentTrack={player.currentTrack}
+          currentTime={player.currentTime}
+          onJumpToQueueIndex={player.jumpToQueueIndex}
+          onSeek={player.seek}
+          eqEnabled={eq.enabled}
+          eqPreset={eq.preset}
+          eqGains={eq.gains}
+          onToggleEq={eq.toggleEnabled}
+          onSelectEqPreset={eq.selectPreset}
+          onSetBandGain={eq.setBandGain}
+          onResetEq={eq.reset}
+        />
       </div>
 
       {/* Add to Playlist Modal */}
@@ -550,6 +636,11 @@ export function App() {
         isMuted={player.isMuted}
         shuffle={player.shuffle}
         repeat={player.repeat}
+        playbackRate={player.playbackRate}
+        sleepSecondsLeft={player.sleepSecondsLeft}
+        sleepOnTrackEnd={player.sleepOnTrackEnd}
+        eqEnabled={eq.enabled}
+        rightTab={rightTab}
         onTogglePlay={player.togglePlay}
         onNext={player.next}
         onPrev={player.prev}
@@ -558,6 +649,11 @@ export function App() {
         onToggleMute={player.toggleMute}
         onToggleShuffle={player.toggleShuffle}
         onCycleRepeat={player.cycleRepeat}
+        onPlaybackRateChange={player.setPlaybackRate}
+        onStartSleepTimer={player.startSleepTimer}
+        onCancelSleepTimer={player.cancelSleepTimer}
+        onSelectRightTab={setRightTab}
+        onToggleFavorite={(track) => void handleToggleFavorite(track)}
       />
     </div>
   );

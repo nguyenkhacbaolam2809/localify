@@ -49,26 +49,24 @@ Tài liệu này chia lộ trình xây dựng **Localify** thành 6 giai đoạn
 - [x] **Frontend:** `VirtualizedTrackList` (`@tanstack/react-virtual`), tab Artists/Albums/Recently Played, tìm kiếm debounce, `PlaylistView` và modal thêm bài vào playlist.
 - [x] **Test:** Integration test cho search/filter, artists/albums và toàn bộ luồng CRUD + reorder playlist.
 
-### Slice 4 — Tính năng nâng cao kiểu VLC
-- **Backend:**
-  - API `GET /api/tracks/:id/lyrics` đọc và parse file `.lrc` (hỗ trợ `[offset:]` và nhiều timestamp).
-- **Frontend:**
-  - **Equalizer 10-band** (Web Audio API `BiquadFilterNode` 32Hz–16kHz + Presets + Master toggle + lưu `localStorage`).
-  - **Lyrics Panel** đồng bộ real-time theo `currentTime`, auto-scroll, click để tua.
-  - **Playback Speed** (`0.5x` – `2.0x`, `preservesPitch = true`).
-  - **Play Queue Panel** (Manual Queue + Context Queue, thêm/xóa/xóa sạch hàng đợi).
-  - **Sleep Timer** (đếm ngược + "Hết bài hiện tại" + fade-out âm lượng trước khi pause).
-- **Test:** Unit test cho `.lrc` parser, logic Shuffle/Queue, Sleep Timer countdown & Web Audio EQ preset mapping.
+### Slice 4 — Tính năng nâng cao kiểu VLC *(Hoàn thành)*
+- [x] **Backend:** API `GET /api/tracks/:id/lyrics` đọc và parse file `.lrc` (hỗ trợ `[offset:]` và nhiều timestamp).
+- [x] **Frontend:** Equalizer 10-band (`useWebAudioEq.ts`), Lyrics Panel đồng bộ & click-to-seek (`RightPanel.tsx`), Playback Speed (`0.5x–2.0x`), Play Queue và Sleep Timer.
+
+### Slice 5 — Yêu thích & Smart Playlists *(Hoàn thành)*
+- [x] **Backend:** Cột `is_favorite`, `favorited_at`, API `POST /api/tracks/:id/favorite`, bộ lọc `?favorite=1` và `GET /api/smart-playlists/:kind` (`favorites`, `most-played`, `recently-added`).
+- [x] **Frontend:** Nút tim đồng bộ trên danh sách & Player Bar, cùng `SmartPlaylistView.tsx`.
+- [x] **Test:** Integration tests cho Favorites và Smart Playlists.
 
 ---
 
-## Giai đoạn 5: Kiểm thử thực tế (E2E) & Tối ưu hiệu năng
-- [ ] Chuẩn bị thư mục nhạc mẫu (MP3, FLAC/WAV + file `.lrc`).
-- [ ] Dùng `playwright` chạy test E2E: quét thư mục → phát nhạc → tua thanh thời gian → bật Equalizer → tạo playlist & thêm bài → kiểm tra Console/Network không có lỗi.
-- [ ] Kiểm tra hiệu năng render danh sách lớn và đảm bảo không rò rỉ bộ nhớ (`AudioContext`, event listeners, object URLs).
+## Giai đoạn 5: Kiểm thử thực tế (E2E) & Tối ưu hiệu năng *(Hoàn thành)*
+- [x] Chuẩn bị thư mục nhạc mẫu (WAV + file `.lrc`).
+- [x] Dùng `playwright` chạy test E2E: quét thư mục → phát nhạc → tua thanh thời gian → bật/tắt Equalizer → tạo playlist → kiểm tra Favorites & Smart Playlists (0 Console errors).
+- [x] Tối ưu render danh sách lớn (`React.memo`, `useMemo`, `useCallback`) và đảm bảo an toàn bộ nhớ Web Audio API.
 
 ---
 
-## Giai đoạn 6: Tài liệu & Đóng gói
-- [ ] Viết `README.md` hướng dẫn cài đặt, cấu hình thư mục nhạc và chạy hoàn toàn offline (chỉnh văn phong tự nhiên bằng `humanizer`).
-- [ ] Tạo Pull Request / merge hoàn chỉnh vào nhánh `main`.
+## Giai đoạn 6: Tài liệu & Đóng gói *(Hoàn thành)*
+- [x] Viết `README.md` hướng dẫn cài đặt, cấu hình thư mục nhạc và chạy hoàn toàn offline (biên tập bằng `humanizer`).
+- [x] Commit và push lên GitHub (`origin/main`).

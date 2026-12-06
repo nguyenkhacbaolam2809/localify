@@ -7,7 +7,9 @@ import { VirtualizedTrackList } from './VirtualizedTrackList';
 interface PlaylistViewProps {
   playlistId: number;
   currentTrackId: number | null;
+  refreshSignal: number;
   onPlayAll: (track: Track, list: Track[]) => void;
+  onToggleFavorite: (track: Track) => void;
   onPlaylistChanged: () => void;
   onPlaylistDeleted: () => void;
 }
@@ -15,7 +17,9 @@ interface PlaylistViewProps {
 export function PlaylistView({
   playlistId,
   currentTrackId,
+  refreshSignal,
   onPlayAll,
+  onToggleFavorite,
   onPlaylistChanged,
   onPlaylistDeleted,
 }: PlaylistViewProps) {
@@ -43,7 +47,7 @@ export function PlaylistView({
 
   useEffect(() => {
     void loadPlaylist();
-  }, [loadPlaylist]);
+  }, [loadPlaylist, refreshSignal]);
 
   const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault();
@@ -206,6 +210,7 @@ export function PlaylistView({
           items={items.map((item) => ({ track: item.track, playlistItemId: item.itemId }))}
           currentTrackId={currentTrackId}
           onPlay={(track) => onPlayAll(track, trackList)}
+          onToggleFavorite={onToggleFavorite}
           onRemoveFromPlaylist={(itemId) => void handleRemoveTrack(itemId)}
           onMoveItem={(idx, dir) => void handleMoveItem(idx, dir)}
         />

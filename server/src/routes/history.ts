@@ -8,6 +8,7 @@ export function mapTrackRow(row: typeof tracks.$inferSelect): Track {
   return {
     ...row,
     hasLrc: Boolean(row.hasLrc),
+    isFavorite: Boolean(row.isFavorite),
   };
 }
 

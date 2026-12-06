@@ -1,6 +1,6 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, ListPlus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Heart, ListPlus, Trash2 } from 'lucide-react';
 import type { Track } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
 import { formatTime } from '../hooks/useAudioPlayer';
@@ -14,6 +14,7 @@ interface VirtualizedTrackListProps {
   items: VirtualTrackRow[];
   currentTrackId: number | null;
   onPlay: (track: Track) => void;
+  onToggleFavorite?: (track: Track) => void;
   onAddToPlaylist?: (track: Track) => void;
   onRemoveFromPlaylist?: (itemId: number) => void;
   onMoveItem?: (index: number, direction: 'up' | 'down') => void;
@@ -21,10 +22,11 @@ interface VirtualizedTrackListProps {
 
 const ROW_HEIGHT = 56;
 
-export function VirtualizedTrackList({
+export const VirtualizedTrackList = memo(function VirtualizedTrackList({
   items,
   currentTrackId,
   onPlay,
+  onToggleFavorite,
   onAddToPlaylist,
   onRemoveFromPlaylist,
   onMoveItem,
@@ -49,7 +51,7 @@ export function VirtualizedTrackList({
         <span className="min-w-0 flex-1">Tiêu đề</span>
         <span className="hidden w-48 md:block">Album</span>
         <span className="w-14 text-right">Thời lượng</span>
-        <span className="w-20 text-right">Thao tác</span>
+        <span className="w-24 text-right">Thao tác</span>
       </div>
 
       <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto">
@@ -127,7 +129,30 @@ export function VirtualizedTrackList({
                   </span>
                 </button>
 
-                <div className="flex w-20 shrink-0 items-center justify-end gap-1">
+                <div className="flex w-24 shrink-0 items-center justify-end gap-1">
+                  {onToggleFavorite && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(track)}
+                      aria-label={
+                        track.isFavorite
+                          ? `Bỏ thích ${track.title}`
+                          : `Thích ${track.title}`
+                      }
+                      aria-pressed={track.isFavorite}
+                      className={`cursor-pointer rounded p-1.5 transition hover:bg-[#333333] ${
+                        track.isFavorite
+                          ? 'text-[#1DB954]'
+                          : 'text-[#B3B3B3] hover:text-white'
+                      }`}
+                    >
+                      <Heart
+                        className={`h-4 w-4 ${track.isFavorite ? 'fill-current' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
+
                   {onMoveItem && (
                     <>
                       <button
@@ -180,4 +205,4 @@ export function VirtualizedTrackList({
       </div>
     </div>
   );
-}
+});

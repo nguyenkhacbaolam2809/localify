@@ -65,6 +65,8 @@ function createTestDb() {
       lrc_path TEXT,
       play_count INTEGER NOT NULL DEFAULT 0,
       last_played_at INTEGER,
+      is_favorite INTEGER NOT NULL DEFAULT 0,
+      favorited_at INTEGER,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );

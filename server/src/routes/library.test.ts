@@ -42,6 +42,8 @@ function createTestDb() {
       lrc_path TEXT,
       play_count INTEGER NOT NULL DEFAULT 0,
       last_played_at INTEGER,
+      is_favorite INTEGER NOT NULL DEFAULT 0,
+      favorited_at INTEGER,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -192,6 +194,48 @@ describe('Library search, artists, albums, and playlists CRUD', () => {
       // Delete playlist
       const delPlRes = await app.inject({ method: 'DELETE', url: `/api/playlists/${playlistId}` });
       assert.equal(delPlRes.statusCode, 200);
+
+      // Favorite toggle & Smart Playlists (Slice 5)
+      const favOnRes = await app.inject({
+        method: 'POST',
+        url: `/api/tracks/${insertedTracks[0].id}/favorite`,
+        payload: { favorite: true },
+      });
+      assert.equal(favOnRes.statusCode, 200);
+      assert.equal(favOnRes.json<{ track: { isFavorite: boolean } }>().track.isFavorite, true);
+
+      const favFilterRes = await app.inject({ method: 'GET', url: '/api/tracks?favorite=1' });
+      assert.equal(favFilterRes.json<{ total: number }>().total, 1);
+
+      const smartFavRes = await app.inject({
+        method: 'GET',
+        url: '/api/smart-playlists/favorites',
+      });
+      assert.equal(smartFavRes.statusCode, 200);
+      assert.equal(smartFavRes.json<{ tracks: Array<{ id: number }> }>().tracks.length, 1);
+
+      const smartMostRes = await app.inject({
+        method: 'GET',
+        url: '/api/smart-playlists/most-played',
+      });
+      assert.equal(smartMostRes.statusCode, 200);
+      assert.equal(
+        smartMostRes.json<{ tracks: Array<{ title: string }> }>().tracks[0].title,
+        'Ocean Eyes',
+      );
+
+      const smartRecentRes = await app.inject({
+        method: 'GET',
+        url: '/api/smart-playlists/recently-added',
+      });
+      assert.equal(smartRecentRes.statusCode, 200);
+      assert.equal(smartRecentRes.json<{ tracks: unknown[] }>().tracks.length, 2);
+
+      const smartInvalidRes = await app.inject({
+        method: 'GET',
+        url: '/api/smart-playlists/unknown',
+      });
+      assert.equal(smartInvalidRes.statusCode, 404);
     } finally {
       await app.close();
       sqlite.close();

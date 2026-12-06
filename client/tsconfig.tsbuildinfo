@@ -1,1 +1,0 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/FolderManager.tsx","./src/components/PlayerBar.tsx","./src/components/PlaylistView.tsx","./src/components/VirtualizedTrackList.tsx","./src/hooks/useAudioPlayer.ts","./vite.config.ts"],"version":"5.9.3"}
