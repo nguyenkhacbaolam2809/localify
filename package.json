@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w server && npm run build -w client",
+    "start": "NODE_ENV=production node --env-file-if-exists=.env server/dist/index.js",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client"
   },
   "devDependencies": {

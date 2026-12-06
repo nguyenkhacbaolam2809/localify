@@ -9,3 +9,8 @@ server/cache/
 .DS_Store
 .playwright-mcp/
 *.tsbuildinfo
+*.mp3
+*.flac
+*.wav
+*.ogg
+*.m4a

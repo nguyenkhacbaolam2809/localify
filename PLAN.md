@@ -73,5 +73,6 @@ Tài liệu này chia lộ trình xây dựng **Localify** thành 6 giai đoạn
 ---
 
 ## Giai đoạn 6: Tài liệu & Đóng gói *(Hoàn thành)*
-- [x] Viết `README.md` hướng dẫn cài đặt, cấu hình thư mục nhạc và chạy hoàn toàn offline (biên tập bằng `humanizer`).
-- [x] Commit và push lên GitHub (`origin/main`).
+- [x] Chuyển sang bản Production 1 cổng duy nhất (`@fastify/static` + SPA fallback, `npm start`, `.env.example`, PWA `manifest.json`, `localify.service.example`).
+- [x] Kiểm thử Production trên `http://localhost:3000` và chụp 3 ảnh màn hình vào `docs/screenshots/` bằng Playwright.
+- [x] Viết lại `README.md` chuẩn Portfolio (biên tập bằng `humanizer`) và đóng gói phiên bản `v1.0.0`.

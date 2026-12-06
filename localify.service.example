@@ -1,0 +1,28 @@
+# Mẫu systemd user service để tự khởi chạy Localify ngầm khi mở máy (Linux)
+#
+# Cách cài đặt:
+#   1. Sửa WorkingDirectory và đường dẫn node/npm cho đúng với máy của bạn.
+#   2. Chạy `npm run build` tại thư mục dự án trước.
+#   3. Copy file này vào ~/.config/systemd/user/localify.service
+#   4. Kích hoạt và chạy:
+#        systemctl --user daemon-reload
+#        systemctl --user enable --now localify.service
+#      Xem log:
+#        journalctl --user -u localify.service -f
+
+[Unit]
+Description=Localify Offline Music Player (Single-Server Production)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/YOUR_USER/path/to/localify
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

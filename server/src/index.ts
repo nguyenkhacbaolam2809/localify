@@ -1,5 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
 import { sql } from 'drizzle-orm';
 import type { HealthResponse } from '@localify/shared';
 import { db, ensureSchema, sqlite, DB_PATH } from './db/index.js';
@@ -14,7 +18,16 @@ import { lyricsRoutes } from './routes/lyrics.js';
 import { youtubeRoutes } from './routes/youtube.js';
 import { shutdownAllYtJobs } from './services/youtube.js';
 
-const PORT = Number(process.env.PORT ?? 3001);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '../..');
+
+const rootEnvPath = path.join(repoRoot, '.env');
+if (fs.existsSync(rootEnvPath)) {
+  process.loadEnvFile(rootEnvPath);
+}
+
+const isProduction = process.env.NODE_ENV === 'production';
+const PORT = Number(process.env.PORT ?? (isProduction ? 3000 : 3001));
 const HOST = process.env.HOST ?? '127.0.0.1';
 
 const fastify = Fastify({
@@ -53,6 +66,28 @@ fastify.get<{ Reply: HealthResponse }>('/api/health', async () => {
   };
 });
 
+if (isProduction) {
+  const clientDistDir = path.join(repoRoot, 'client', 'dist');
+  if (fs.existsSync(clientDistDir)) {
+    await fastify.register(fastifyStatic, {
+      root: clientDistDir,
+      wildcard: false,
+    });
+
+    fastify.setNotFoundHandler((request, reply) => {
+      if (request.url.startsWith('/api')) {
+        return reply.code(404).send({ error: 'API endpoint not found', code: 'NOT_FOUND' });
+      }
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        return reply.type('text/html; charset=utf-8').sendFile('index.html');
+      }
+      return reply.code(404).send({ error: 'Not Found' });
+    });
+  } else {
+    fastify.log.warn(`client/dist not found at ${clientDistDir}. Run "npm run build" first.`);
+  }
+}
+
 const shutdown = async () => {
   fastify.log.info('Shutting down Localify server...');
   shutdownAllYtJobs();
@@ -66,7 +101,9 @@ process.on('SIGTERM', shutdown);
 
 try {
   const address = await fastify.listen({ port: PORT, host: HOST });
-  fastify.log.info(`Localify server listening at ${address} (SQLite: ${DB_PATH})`);
+  fastify.log.info(
+    `Localify server (${isProduction ? 'production' : 'development'}) listening at ${address} (SQLite: ${DB_PATH})`,
+  );
 } catch (err) {
   fastify.log.error(err);
   sqlite.close();
