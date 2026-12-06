@@ -34,6 +34,19 @@ const fastify = Fastify({
   logger: true,
 });
 
+fastify.setErrorHandler((error, request, reply) => {
+  const errObj = error as { statusCode?: number; code?: string; message?: string };
+  const statusCode =
+    typeof errObj.statusCode === 'number' && errObj.statusCode >= 400 ? errObj.statusCode : 500;
+  if (statusCode >= 500) {
+    request.log.error(error);
+  }
+  return reply.code(statusCode).send({
+    error: statusCode >= 500 ? 'Lỗi máy chủ nội bộ' : errObj.message || 'Yêu cầu không hợp lệ',
+    code: errObj.code || (statusCode >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST'),
+  });
+});
+
 await fastify.register(cors, {
   origin: true,
 });

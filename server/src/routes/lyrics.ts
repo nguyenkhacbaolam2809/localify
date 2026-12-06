@@ -1,9 +1,10 @@
-import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import type { ApiError, LyricsLine, LyricsResponse } from '@localify/shared';
 import { db as defaultDb } from '../db/index.js';
 import { tracks } from '../db/schema.js';
+import { parsePositiveInt } from '../utils/validation.js';
 
 const TIMESTAMP_RE = /\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/g;
 const OFFSET_RE = /^\[offset:([+-]?\d+)\]$/i;
@@ -70,27 +71,36 @@ export async function lyricsRoutes(
   fastify.get<{ Params: LyricsParams; Reply: LyricsResponse | ApiError }>(
     '/api/tracks/:id/lyrics',
     async (request, reply) => {
-      const trackId = Number(request.params.id);
-      if (!Number.isInteger(trackId) || trackId <= 0) {
+      const trackId = parsePositiveInt(request.params.id);
+      if (!trackId) {
         return reply.code(400).send({ error: 'ID bài hát không hợp lệ', code: 'INVALID_ID' });
       }
 
-      const [track] = await database
-        .select({ hasLrc: tracks.hasLrc, lrcPath: tracks.lrcPath })
-        .from(tracks)
-        .where(eq(tracks.id, trackId))
-        .limit(1);
+      try {
+        const [track] = await database
+          .select({ hasLrc: tracks.hasLrc, lrcPath: tracks.lrcPath })
+          .from(tracks)
+          .where(eq(tracks.id, trackId))
+          .limit(1);
 
-      if (!track) {
-        return reply.code(404).send({ error: 'Không tìm thấy bài hát', code: 'NOT_FOUND' });
+        if (!track) {
+          return reply.code(404).send({ error: 'Không tìm thấy bài hát', code: 'NOT_FOUND' });
+        }
+
+        if (!track.hasLrc || !track.lrcPath) {
+          return reply.code(404).send({ error: 'Bài hát chưa có file lời .lrc', code: 'NO_LYRICS' });
+        }
+
+        try {
+          const raw = await fsp.readFile(track.lrcPath, 'utf8');
+          return parseLrcContent(raw);
+        } catch {
+          return reply.code(404).send({ error: 'Không thể đọc file lời .lrc', code: 'NO_LYRICS' });
+        }
+      } catch (err) {
+        request.log.error(err, 'Failed to fetch lyrics');
+        return reply.code(500).send({ error: 'Lỗi khi tải lời bài hát', code: 'INTERNAL_ERROR' });
       }
-
-      if (!track.hasLrc || !track.lrcPath || !fs.existsSync(track.lrcPath)) {
-        return reply.code(404).send({ error: 'Bài hát chưa có file lời .lrc', code: 'NO_LYRICS' });
-      }
-
-      const raw = fs.readFileSync(track.lrcPath, 'utf8');
-      return parseLrcContent(raw);
     },
   );
 }

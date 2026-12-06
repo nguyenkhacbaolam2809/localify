@@ -1,80 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
-import { Sliders } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Sliders, X } from 'lucide-react';
 import type { LyricsResponse, Track } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
+import { useAudioProgress, type AudioProgress } from '../hooks/useAudioPlayer';
 import { EQ_LABELS, EQ_PRESETS } from '../hooks/useWebAudioEq';
+import { isLyricsPayload, readJsonResponse } from '../utils/api';
 
 export type RightTab = 'queue' | 'lyrics' | 'eq';
 
-interface RightPanelProps {
-  activeTab: RightTab;
-  onTabChange: (tab: RightTab) => void;
-  queue: Track[];
-  currentIndex: number;
-  currentTrack: Track | null;
-  currentTime: number;
-  onJumpToQueueIndex: (index: number) => void;
+interface LyricsSyncListProps {
+  lyrics: LyricsResponse;
+  isOpen: boolean;
+  subscribeProgress: (listener: () => void) => () => void;
+  getProgressSnapshot: () => AudioProgress;
   onSeek: (time: number) => void;
-  eqEnabled: boolean;
-  eqPreset: string;
-  eqGains: number[];
-  onToggleEq: () => void;
-  onSelectEqPreset: (name: string) => void;
-  onSetBandGain: (index: number, gain: number) => void;
-  onResetEq: () => void;
 }
 
-export function RightPanel({
-  activeTab,
-  onTabChange,
-  queue,
-  currentIndex,
-  currentTrack,
-  currentTime,
-  onJumpToQueueIndex,
+const LyricsSyncList = memo(function LyricsSyncList({
+  lyrics,
+  isOpen,
+  subscribeProgress,
+  getProgressSnapshot,
   onSeek,
-  eqEnabled,
-  eqPreset,
-  eqGains,
-  onToggleEq,
-  onSelectEqPreset,
-  onSetBandGain,
-  onResetEq,
-}: RightPanelProps) {
-  const [lyrics, setLyrics] = useState<LyricsResponse | null>(null);
-  const [lyricsLoading, setLyricsLoading] = useState(false);
+}: LyricsSyncListProps) {
+  const { currentTime } = useAudioProgress(subscribeProgress, getProgressSnapshot);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    if (!currentTrack || !currentTrack.hasLrc) {
-      setLyrics(null);
-      return;
-    }
-
-    let cancelled = false;
-    setLyricsLoading(true);
-    fetch(`/api/tracks/${currentTrack.id}/lyrics`)
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return (await res.json()) as LyricsResponse;
-      })
-      .then((data) => {
-        if (!cancelled) setLyrics(data);
-      })
-      .catch(() => {
-        if (!cancelled) setLyrics(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLyricsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentTrack?.id, currentTrack?.hasLrc]);
-
   let activeLineIndex = -1;
-  if (lyrics?.synced) {
+  if (lyrics.synced) {
     const adjustedTime = currentTime + (lyrics.offsetMs || 0) / 1000;
     for (let i = 0; i < lyrics.lines.length; i++) {
       if (lyrics.lines[i].time <= adjustedTime) {
@@ -86,42 +39,170 @@ export function RightPanel({
   }
 
   useEffect(() => {
-    if (activeTab === 'lyrics' && activeLineRef.current) {
+    if (isOpen && activeLineRef.current) {
       activeLineRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [activeLineIndex, activeTab]);
+  }, [activeLineIndex, isOpen]);
+
+  return (
+    <div className="space-y-2 py-2">
+      {lyrics.lines.map((line, idx) => {
+        const isActive = idx === activeLineIndex;
+        return (
+          <button
+            key={`${line.time}-${idx}`}
+            ref={isActive ? activeLineRef : null}
+            type="button"
+            onClick={() => {
+              if (lyrics.synced) onSeek(line.time);
+            }}
+            className={`block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[15px] leading-relaxed transition-all duration-150 ease-out active:scale-95 ${
+              isActive
+                ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
+                : idx < activeLineIndex
+                  ? 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {line.text || '♪'}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+interface RightPanelProps {
+  isOpen: boolean;
+  activeTab: RightTab;
+  onTabChange: (tab: RightTab) => void;
+  onClose: () => void;
+  queue: Track[];
+  currentIndex: number;
+  currentTrack: Track | null;
+  subscribeProgress: (listener: () => void) => () => void;
+  getProgressSnapshot: () => AudioProgress;
+  onJumpToQueueIndex: (index: number) => void;
+  onSeek: (time: number) => void;
+  eqEnabled: boolean;
+  eqPreset: string;
+  eqGains: number[];
+  onToggleEq: () => void;
+  onSelectEqPreset: (name: string) => void;
+  onSetBandGain: (index: number, gain: number) => void;
+  onResetEq: () => void;
+}
+
+export const RightPanel = memo(function RightPanel({
+  isOpen,
+  activeTab,
+  onTabChange,
+  onClose,
+  queue,
+  currentIndex,
+  currentTrack,
+  subscribeProgress,
+  getProgressSnapshot,
+  onJumpToQueueIndex,
+  onSeek,
+  eqEnabled,
+  eqPreset,
+  eqGains,
+  onToggleEq,
+  onSelectEqPreset,
+  onSetBandGain,
+  onResetEq,
+}: RightPanelProps) {
+  const [lyricsState, setLyricsState] = useState<{
+    trackId: number;
+    data: LyricsResponse | null;
+  } | null>(null);
+
+  const trackId = currentTrack?.id ?? null;
+  const hasLrc = currentTrack?.hasLrc ?? false;
+
+  useEffect(() => {
+    if (!trackId || !hasLrc) {
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/api/tracks/${trackId}/lyrics`)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return readJsonResponse(res, isLyricsPayload);
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setLyricsState({ trackId, data });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLyricsState({ trackId, data: null });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [trackId, hasLrc]);
+
+  const lyrics = trackId && hasLrc && lyricsState?.trackId === trackId ? lyricsState.data : null;
+  const lyricsLoading = Boolean(trackId && hasLrc && lyricsState?.trackId !== trackId);
 
   const tabClass = (tab: RightTab) =>
-    `cursor-pointer border-b-2 pb-2 text-[11px] font-semibold uppercase tracking-wider transition-colors duration-150 ease-out ${
+    `cursor-pointer border-b-2 pb-2.5 text-xs font-semibold uppercase tracking-wider transition-colors duration-150 ease-out ${
       activeTab === tab
         ? 'border-[var(--accent)] text-[var(--text-primary)]'
         : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
     }`;
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-      <div className="flex items-center gap-5 border-b border-[var(--border-subtle)]">
-        <button type="button" onClick={() => onTabChange('queue')} className={tabClass('queue')}>
-          Queue
-        </button>
-        <button type="button" onClick={() => onTabChange('lyrics')} className={tabClass('lyrics')}>
-          Lyrics
-        </button>
-        <button type="button" onClick={() => onTabChange('eq')} className={tabClass('eq')}>
-          Equalizer
+    <aside
+      aria-hidden={!isOpen}
+      className={`flex shrink-0 flex-col overflow-hidden rounded-md bg-[var(--bg-surface)] transition-all duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isOpen
+          ? 'w-[340px] translate-x-0 border border-[var(--border-subtle)] p-5 opacity-100'
+          : 'pointer-events-none w-0 translate-x-4 border-0 p-0 opacity-0'
+      }`}
+    >
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)]">
+        <div className="flex items-center gap-5">
+          <button type="button" onClick={() => onTabChange('queue')} className={tabClass('queue')}>
+            Queue
+          </button>
+          <button type="button" onClick={() => onTabChange('lyrics')} className={tabClass('lyrics')}>
+            Lyrics
+          </button>
+          <button type="button" onClick={() => onTabChange('eq')} className={tabClass('eq')}>
+            Equalizer
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Đóng bảng bên phải"
+          className="mb-1.5 cursor-pointer rounded p-1.5 text-[var(--text-secondary)] transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] active:scale-95"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       {/* Queue Tab */}
       {activeTab === 'queue' && (
-        <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto">
+        <div
+          key="panel-queue"
+          className="animate-section-enter mt-4 min-h-0 flex-1 space-y-5 overflow-y-auto pr-1"
+        >
           {currentTrack ? (
             <>
               <div>
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Đang phát
                 </p>
-                <div className="flex items-center gap-2.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2">
+                <div className="flex items-center gap-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
                   <img
                     src={
                       currentTrack.coverHash
@@ -129,13 +210,13 @@ export function RightPanel({
                         : defaultCover
                     }
                     alt=""
-                    className="h-10 w-10 rounded border border-[var(--border-subtle)] object-cover"
+                    className="h-11 w-11 rounded border border-[var(--border-subtle)] object-cover"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[var(--accent)]">
+                    <p className="truncate text-[15px] font-semibold text-[var(--accent)]">
                       {currentTrack.title}
                     </p>
-                    <p className="truncate text-xs text-[var(--text-secondary)]">
+                    <p className="truncate text-sm text-[var(--text-secondary)]">
                       {currentTrack.artist}
                     </p>
                   </div>
@@ -143,10 +224,10 @@ export function RightPanel({
               </div>
 
               <div>
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Tiếp theo (<span className="tabular-nums">{Math.max(0, queue.length - currentIndex - 1)}</span>)
                 </p>
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {queue.slice(currentIndex + 1).map((t, offset) => {
                     const idx = currentIndex + 1 + offset;
                     return (
@@ -154,18 +235,18 @@ export function RightPanel({
                         key={`${t.id}-${idx}`}
                         type="button"
                         onClick={() => onJumpToQueueIndex(idx)}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded p-1.5 text-left transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
+                        className="flex w-full cursor-pointer items-center gap-3 rounded-md p-2 text-left transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] active:scale-95"
                       >
                         <img
                           src={t.coverHash ? `/api/covers/${t.coverHash}` : defaultCover}
                           alt=""
-                          className="h-8 w-8 rounded border border-[var(--border-subtle)] object-cover"
+                          className="h-9 w-9 rounded border border-[var(--border-subtle)] object-cover"
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                          <p className="truncate text-sm font-medium text-[var(--text-primary)]">
                             {t.title}
                           </p>
-                          <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                          <p className="truncate text-xs text-[var(--text-secondary)]">
                             {t.artist}
                           </p>
                         </div>
@@ -176,7 +257,7 @@ export function RightPanel({
               </div>
             </>
           ) : (
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Chọn một bài hát để xem hàng đợi phát.
             </p>
           )}
@@ -185,53 +266,42 @@ export function RightPanel({
 
       {/* Lyrics Tab */}
       {activeTab === 'lyrics' && (
-        <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+        <div
+          key="panel-lyrics"
+          className="animate-section-enter mt-4 min-h-0 flex-1 overflow-y-auto pr-1"
+        >
           {!currentTrack ? (
-            <p className="text-xs text-[var(--text-secondary)]">Chưa có bài hát đang phát.</p>
+            <p className="text-sm text-[var(--text-secondary)]">Chưa có bài hát đang phát.</p>
           ) : lyricsLoading ? (
-            <p className="text-xs text-[var(--text-secondary)]">Đang tải lời bài hát...</p>
+            <p className="text-sm text-[var(--text-secondary)]">Đang tải lời bài hát...</p>
           ) : !lyrics || lyrics.lines.length === 0 ? (
-            <div className="rounded border border-dashed border-[var(--border-strong)] p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <div className="rounded-md border border-dashed border-[var(--border-strong)] p-4 text-sm leading-relaxed text-[var(--text-secondary)]">
               Bài hát này chưa có file lời <code className="text-[var(--text-primary)]">.lrc</code>. Hãy
               đặt file <code className="text-[var(--text-primary)]">.lrc</code> cùng tên trong thư mục
               chứa bài hát rồi quét lại.
             </div>
           ) : (
-            <div className="space-y-1.5 py-2">
-              {lyrics.lines.map((line, idx) => {
-                const isActive = idx === activeLineIndex;
-                return (
-                  <button
-                    key={`${line.time}-${idx}`}
-                    ref={isActive ? activeLineRef : null}
-                    type="button"
-                    onClick={() => {
-                      if (lyrics.synced) onSeek(line.time);
-                    }}
-                    className={`block w-full cursor-pointer rounded px-2 py-1 text-left text-sm leading-relaxed transition-colors duration-150 ease-out ${
-                      isActive
-                        ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
-                        : idx < activeLineIndex
-                          ? 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {line.text || '♪'}
-                  </button>
-                );
-              })}
-            </div>
+            <LyricsSyncList
+              lyrics={lyrics}
+              isOpen={isOpen}
+              subscribeProgress={subscribeProgress}
+              getProgressSnapshot={getProgressSnapshot}
+              onSeek={onSeek}
+            />
           )}
         </div>
       )}
 
       {/* Equalizer 10-band Tab */}
       {activeTab === 'eq' && (
-        <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        <div
+          key="panel-eq"
+          className="animate-section-enter mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1"
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sliders className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+              <span className="text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
                 10-Band EQ
               </span>
             </div>
@@ -242,7 +312,7 @@ export function RightPanel({
               aria-checked={eqEnabled}
               aria-label="Bật tắt Equalizer"
               onClick={onToggleEq}
-              className={`cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ease-out ${
+              className={`cursor-pointer rounded px-3 py-1 text-xs font-semibold transition-all duration-150 ease-out active:scale-95 ${
                 eqEnabled
                   ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                   : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -257,7 +327,7 @@ export function RightPanel({
               aria-label="Chọn EQ Preset"
               value={eqPreset}
               onChange={(e) => onSelectEqPreset(e.target.value)}
-              className="flex-1 cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+              className="flex-1 cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
             >
               {Object.keys(EQ_PRESETS).map((name) => (
                 <option key={name} value={name}>
@@ -270,16 +340,16 @@ export function RightPanel({
             <button
               type="button"
               onClick={onResetEq}
-              className="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-secondary)] transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] active:scale-95"
             >
               Reset
             </button>
           </div>
 
-          <div className="grid grid-cols-5 gap-x-2 gap-y-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+          <div className="grid grid-cols-5 gap-x-2 gap-y-4 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
             {EQ_LABELS.map((label, idx) => (
-              <div key={label} className="flex flex-col items-center gap-1">
-                <span className="tabular-nums text-[10px] text-[var(--text-secondary)]">
+              <div key={label} className="flex flex-col items-center gap-1.5">
+                <span className="tabular-nums text-xs text-[var(--text-secondary)]">
                   {eqGains[idx] > 0 ? `+${eqGains[idx]}` : eqGains[idx]}
                 </span>
                 <input
@@ -293,7 +363,7 @@ export function RightPanel({
                   style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
                   className="h-24 w-4 cursor-pointer accent-[var(--accent)]"
                 />
-                <span className="tabular-nums text-[10px] font-medium text-[var(--text-muted)]">
+                <span className="tabular-nums text-xs font-medium text-[var(--text-muted)]">
                   {label}
                 </span>
               </div>
@@ -303,4 +373,4 @@ export function RightPanel({
       )}
     </aside>
   );
-}
+});

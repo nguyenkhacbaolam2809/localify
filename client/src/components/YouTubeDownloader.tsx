@@ -9,7 +9,6 @@ import {
   Youtube,
 } from 'lucide-react';
 import type {
-  ApiError,
   Folder,
   Track,
   YtDownloadJob,
@@ -18,15 +17,26 @@ import type {
 } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
 import { formatTime } from '../hooks/useAudioPlayer';
+import type { ToastType } from '../hooks/useToast';
+import {
+  isFoldersPayload,
+  isYtDownloadPayload,
+  isYtHealthPayload,
+  isYtJobData,
+  isYtSearchPayload,
+  readJsonResponse,
+} from '../utils/api';
 
 interface YouTubeDownloaderProps {
   onTrackDownloaded: () => void;
   onPlayTrack: (track: Track) => void;
+  onNotify: (message: string, type?: ToastType) => void;
 }
 
 export function YouTubeDownloader({
   onTrackDownloaded,
   onPlayTrack,
+  onNotify,
 }: YouTubeDownloaderProps) {
   const [health, setHealth] = useState<YtHealthResponse | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -36,6 +46,9 @@ export function YouTubeDownloader({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [results, setResults] = useState<YtSearchResult[]>([]);
   const [jobs, setJobs] = useState<YtDownloadJob[]>([]);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
   const eventSourcesRef = useRef<Map<string, EventSource>>(new Map());
 
   const closeEventSource = useCallback((jobId: string) => {
@@ -47,18 +60,33 @@ export function YouTubeDownloader({
   }, []);
 
   useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
+    const sources = eventSourcesRef.current;
+
     Promise.all([fetch('/api/yt/health'), fetch('/api/folders')])
       .then(async ([hRes, fRes]) => {
         if (!active) return;
         if (hRes.ok) {
-          setHealth((await hRes.json()) as YtHealthResponse);
+          const healthData = await readJsonResponse(hRes, isYtHealthPayload);
+          if (active) setHealth(healthData);
         }
         if (fRes.ok) {
-          const data = (await fRes.json()) as { folders: Folder[] };
-          setFolders(data.folders);
-          if (data.folders.length > 0) {
-            setTargetFolderId(String(data.folders[0].id));
+          const foldersData = await readJsonResponse(fRes, isFoldersPayload);
+          if (!active) return;
+          setFolders(foldersData.folders);
+          if (foldersData.folders.length > 0) {
+            setTargetFolderId(String(foldersData.folders[0].id));
           }
         }
       })
@@ -68,10 +96,10 @@ export function YouTubeDownloader({
 
     return () => {
       active = false;
-      for (const es of eventSourcesRef.current.values()) {
+      for (const es of sources.values()) {
         es.close();
       }
-      eventSourcesRef.current.clear();
+      sources.clear();
     };
   }, []);
 
@@ -85,10 +113,7 @@ export function YouTubeDownloader({
 
     try {
       const res = await fetch(`/api/yt/search?q=${encodeURIComponent(trimmed)}`);
-      const payload = (await res.json()) as { results: YtSearchResult[] } | ApiError;
-      if (!res.ok || 'error' in payload) {
-        throw new Error('error' in payload ? payload.error : `HTTP ${res.status}`);
-      }
+      const payload = await readJsonResponse(res, isYtSearchPayload);
       setResults(payload.results);
     } catch (err: unknown) {
       setResults([]);
@@ -122,10 +147,7 @@ export function YouTubeDownloader({
           targetFolderId: targetFolderId ? Number(targetFolderId) : undefined,
         }),
       });
-      const payload = (await res.json()) as { job: YtDownloadJob } | ApiError;
-      if (!res.ok || 'error' in payload) {
-        throw new Error('error' in payload ? payload.error : `HTTP ${res.status}`);
-      }
+      const payload = await readJsonResponse(res, isYtDownloadPayload);
 
       const initialJob = payload.job;
       upsertJob(initialJob);
@@ -135,13 +157,18 @@ export function YouTubeDownloader({
 
       const handleJobEvent = (evt: MessageEvent<string>) => {
         try {
-          const updated = JSON.parse(evt.data) as YtDownloadJob;
-          upsertJob(updated);
-          if (updated.status === 'completed') {
-            closeEventSource(updated.jobId);
+          const parsed: unknown = JSON.parse(evt.data);
+          if (!isYtJobData(parsed)) return;
+          upsertJob(parsed);
+          if (parsed.status === 'completed') {
+            closeEventSource(parsed.jobId);
             onTrackDownloaded();
-          } else if (updated.status === 'error' || updated.status === 'cancelled') {
-            closeEventSource(updated.jobId);
+            onNotify(`Đã tải xong "${parsed.title}" vào thư viện`, 'success');
+          } else if (parsed.status === 'error') {
+            closeEventSource(parsed.jobId);
+            onNotify(parsed.error || `Lỗi khi tải "${parsed.title}"`, 'error');
+          } else if (parsed.status === 'cancelled') {
+            closeEventSource(parsed.jobId);
           }
         } catch {
           // Ignore malformed event
@@ -155,23 +182,34 @@ export function YouTubeDownloader({
       es.addEventListener('completed', handleJobEvent);
       es.addEventListener('cancelled', handleJobEvent);
       es.addEventListener('error', (evt) => {
-        if (evt instanceof MessageEvent && evt.data) {
+        if (evt instanceof MessageEvent && typeof evt.data === 'string' && evt.data) {
           handleJobEvent(evt);
         } else {
           closeEventSource(initialJob.jobId);
         }
       });
     } catch (err: unknown) {
-      setSearchError(err instanceof Error ? err.message : 'Không thể bắt đầu tải MP3');
+      const msg = err instanceof Error ? err.message : 'Không thể bắt đầu tải MP3';
+      setSearchError(msg);
+      onNotify(msg, 'error');
     }
   };
 
   const handleCancel = async (jobId: string) => {
     closeEventSource(jobId);
-    await fetch(`/api/yt/download/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
-    setJobs((prev) =>
-      prev.map((j) => (j.jobId === jobId ? { ...j, status: 'cancelled' } : j)),
-    );
+    try {
+      const res = await fetch(`/api/yt/download/${encodeURIComponent(jobId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      setJobs((prev) =>
+        prev.map((j) => (j.jobId === jobId ? { ...j, status: 'cancelled' } : j)),
+      );
+    } catch {
+      onNotify('Không thể hủy tiến trình tải', 'error');
+    }
   };
 
   const statusLabel = (job: YtDownloadJob) => {
@@ -192,28 +230,28 @@ export function YouTubeDownloader({
   };
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pr-1">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-            <Youtube className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
+          <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            <Youtube className="h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
             <span>Tải từ YouTube</span>
           </h1>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Tìm kiếm trên YouTube và tải trực tiếp về thư viện MP3 offline (dùng yt-dlp + ffmpeg).
           </p>
         </div>
 
         {folders.length > 0 && (
           <div className="flex items-center gap-2">
-            <label htmlFor="yt-target-folder" className="text-xs text-[var(--text-secondary)]">
+            <label htmlFor="yt-target-folder" className="text-sm text-[var(--text-secondary)]">
               Lưu vào:
             </label>
             <select
               id="yt-target-folder"
               value={targetFolderId}
               onChange={(e) => setTargetFolderId(e.target.value)}
-              className="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+              className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
             >
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -223,16 +261,16 @@ export function YouTubeDownloader({
             </select>
           </div>
         )}
-      </div>
+      </header>
 
       {/* Preflight Dependency Warning */}
       {health && (!health.ytDlp || !health.ffmpeg) && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-tint)] p-3 text-xs text-[var(--text-primary)]"
+          className="flex items-start gap-3 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-tint)] p-4 text-sm text-[var(--text-primary)]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-          <div className="space-y-0.5 leading-relaxed">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          <div className="space-y-1 leading-relaxed">
             <p className="font-semibold">Thiếu công cụ hệ thống để tải MP3</p>
             <p className="text-[var(--text-secondary)]">
               Trạng thái: yt-dlp ({health.ytDlp ? `Sẵn sàng ${health.ytDlpVersion ?? ''}` : 'Chưa có'}) · ffmpeg (
@@ -248,7 +286,7 @@ export function YouTubeDownloader({
       <form onSubmit={handleSearch} className="flex gap-2">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
             aria-hidden="true"
           />
           <input
@@ -257,13 +295,13 @@ export function YouTubeDownloader({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Nhập tên bài hát, nghệ sĩ hoặc từ khóa YouTube..."
             aria-label="Tìm kiếm YouTube"
-            className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 pr-4 pl-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+            className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2.5 pr-4 pl-10 text-[15px] text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
         <button
           type="submit"
           disabled={searching || !query.trim() || health?.ytDlp === false}
-          className="cursor-pointer rounded bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-150 ease-out hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="cursor-pointer rounded-md bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {searching ? 'Đang tìm...' : 'Tìm kiếm'}
         </button>
@@ -287,6 +325,7 @@ export function YouTubeDownloader({
                 job.status === 'queued' ||
                 job.status === 'downloading' ||
                 job.status === 'processing';
+              const completedTrack = job.status === 'completed' ? job.track : undefined;
               return (
                 <div
                   key={job.jobId}
@@ -319,17 +358,17 @@ export function YouTubeDownloader({
                         </button>
                       )}
 
-                      {job.status === 'completed' && job.track && (
+                      {completedTrack && (
                         <button
                           type="button"
-                          onClick={() => onPlayTrack(job.track!)}
+                          onClick={() => onPlayTrack(completedTrack)}
                           className="flex cursor-pointer items-center gap-1.5 rounded bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[var(--on-accent)] transition-colors duration-150 ease-out hover:bg-[var(--accent-hover)]"
                         >
                           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" /> Phát ngay
                         </button>
                       )}
 
-                      {job.status === 'completed' && !job.track && (
+                      {job.status === 'completed' && !completedTrack && (
                         <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                       )}
                     </div>
@@ -376,49 +415,57 @@ export function YouTubeDownloader({
 
       {/* Search Results */}
       {!searching && results.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="space-y-3">
+          <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Kết quả tìm kiếm (<span className="tabular-nums">{results.length}</span>)
           </h2>
           <div className="divide-y divide-[var(--border-subtle)] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
-            {results.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center gap-3 p-2.5 transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
-              >
-                <img
-                  src={item.thumbnail ?? defaultCover}
-                  alt={item.title}
-                  onError={(e) => {
-                    e.currentTarget.src = defaultCover;
-                  }}
-                  className="h-12 w-20 shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">{item.title}</p>
-                  <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
-                    {item.channel}
-                    {item.duration > 0 ? (
-                      <>
-                        {' · '}
-                        <span className="tabular-nums">{formatTime(item.duration)}</span>
-                      </>
-                    ) : (
-                      ''
-                    )}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={!health?.ready}
-                  onClick={() => void handleDownload(item)}
-                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 ease-out hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] disabled:cursor-not-allowed disabled:opacity-40"
+            {results.map((item) => {
+              const thumbSrc =
+                isOnline && item.thumbnail
+                  ? `/api/yt/thumbnail?url=${encodeURIComponent(item.thumbnail)}`
+                  : defaultCover;
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-4 px-4 py-3 transition-colors duration-150 ease-out hover:bg-[var(--bg-hover)]"
                 >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Tải MP3</span>
-                </button>
-              </div>
-            ))}
+                  <img
+                    src={thumbSrc}
+                    alt={item.title}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== defaultCover) {
+                        e.currentTarget.src = defaultCover;
+                      }
+                    }}
+                    className="h-14 w-24 shrink-0 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">{item.title}</p>
+                    <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">
+                      {item.channel}
+                      {item.duration > 0 ? (
+                        <>
+                          {' · '}
+                          <span className="tabular-nums">{formatTime(item.duration)}</span>
+                        </>
+                      ) : (
+                        ''
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!health?.ready}
+                    onClick={() => void handleDownload(item)}
+                    className="flex shrink-0 cursor-pointer items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] transition-all duration-150 ease-out hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <span>Tải MP3</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -27,7 +27,14 @@
 
 ---
 
-## 2. Typography, Mật độ & Chuyển động
-- **Font Stack Local (Zero CDN):** System UI sans-serif cho văn bản và `ui-monospace` (`font-variant-numeric: tabular-nums`) cho mọi thời lượng bài hát, bộ đếm thời gian, số thứ tự, tần số Equalizer (`32Hz–16kHz`) và giá trị dB.
-- **Mật độ Desktop:** Khoảng cách gọn gàng (`p-3`, `gap-2`, hàng danh sách `52px`), ưu tiên viền `1px solid var(--border-subtle)` thay cho `box-shadow`.
-- **Motion:** Phản hồi sắc nét `120ms – 150ms ease-out` (`transition-colors duration-150 ease-out`), tôn trọng `prefers-reduced-motion`.
+## 2. Typography, Bố cục & Chuyển động
+- **Font Stack Local (Zero CDN) & Scale Chữ Desktop:** System UI sans-serif và `ui-monospace` (`font-variant-numeric: tabular-nums` cho mọi bộ đếm thời gian, số thứ tự, tần số Equalizer).
+  - Tiêu đề trang chính: `28px–32px` (`text-3xl`), `font-bold`, `tracking-tight`.
+  - Tiêu đề section: `22px–24px` (`text-2xl`), `font-bold`, `tracking-tight`.
+  - Tên bài hát / Nội dung chính: `15px–16px` (`text-[15px]` / `text-base`), `font-medium`.
+  - Chữ phụ (Nghệ sĩ, Album, mô tả): `13px–14px` (`text-sm`), độ tương phản rõ (`#C2C2C8`).
+- **Bố cục 3 vùng & Đóng/Mở Right Panel:**
+  - Sidebar trái cố định `256px` (`w-64`), Main Content ở giữa cuộn độc lập (`p-6 lg:p-8`, `max-w-6xl mx-auto`), Player Bar cố định đáy `88px` (`84px–92px`).
+  - Right Panel (Queue / Lyrics / Equalizer) có thể đóng/mở gọn gàng bằng trượt + fade (`250ms cubic-bezier(0.16, 1, 0.3, 1)`).
+  - Hàng danh sách bài hát cao `60px` (`56px–64px`), hệ lưới 8px (`gap-6`, `p-6`, `mb-8`).
+- **Motion:** Chuyển tab/section fade + trượt `translateY(8px) -> 0` (`220ms cubic-bezier(0.16, 1, 0.3, 1)`), icon sóng nhạc động bên cạnh bài đang phát, thanh tiến trình mở rộng khi hover (`4px -> 8px`), nhấn nút `active:scale-95`, tôn trọng `prefers-reduced-motion`.
