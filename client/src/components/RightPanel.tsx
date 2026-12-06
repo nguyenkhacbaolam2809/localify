@@ -1,84 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Sliders, X } from 'lucide-react';
 import type { LyricsResponse, Track } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
+import { useAudioProgress, type AudioProgress } from '../hooks/useAudioPlayer';
 import { EQ_LABELS, EQ_PRESETS } from '../hooks/useWebAudioEq';
+import { isLyricsPayload, readJsonResponse } from '../utils/api';
 
 export type RightTab = 'queue' | 'lyrics' | 'eq';
 
-interface RightPanelProps {
+interface LyricsSyncListProps {
+  lyrics: LyricsResponse;
   isOpen: boolean;
-  activeTab: RightTab;
-  onTabChange: (tab: RightTab) => void;
-  onClose: () => void;
-  queue: Track[];
-  currentIndex: number;
-  currentTrack: Track | null;
-  currentTime: number;
-  onJumpToQueueIndex: (index: number) => void;
+  subscribeProgress: (listener: () => void) => () => void;
+  getProgressSnapshot: () => AudioProgress;
   onSeek: (time: number) => void;
-  eqEnabled: boolean;
-  eqPreset: string;
-  eqGains: number[];
-  onToggleEq: () => void;
-  onSelectEqPreset: (name: string) => void;
-  onSetBandGain: (index: number, gain: number) => void;
-  onResetEq: () => void;
 }
 
-export function RightPanel({
+const LyricsSyncList = memo(function LyricsSyncList({
+  lyrics,
   isOpen,
-  activeTab,
-  onTabChange,
-  onClose,
-  queue,
-  currentIndex,
-  currentTrack,
-  currentTime,
-  onJumpToQueueIndex,
+  subscribeProgress,
+  getProgressSnapshot,
   onSeek,
-  eqEnabled,
-  eqPreset,
-  eqGains,
-  onToggleEq,
-  onSelectEqPreset,
-  onSetBandGain,
-  onResetEq,
-}: RightPanelProps) {
-  const [lyrics, setLyrics] = useState<LyricsResponse | null>(null);
-  const [lyricsLoading, setLyricsLoading] = useState(false);
+}: LyricsSyncListProps) {
+  const { currentTime } = useAudioProgress(subscribeProgress, getProgressSnapshot);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    if (!currentTrack || !currentTrack.hasLrc) {
-      setLyrics(null);
-      return;
-    }
-
-    let cancelled = false;
-    setLyricsLoading(true);
-    fetch(`/api/tracks/${currentTrack.id}/lyrics`)
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return (await res.json()) as LyricsResponse;
-      })
-      .then((data) => {
-        if (!cancelled) setLyrics(data);
-      })
-      .catch(() => {
-        if (!cancelled) setLyrics(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLyricsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentTrack?.id, currentTrack?.hasLrc]);
-
   let activeLineIndex = -1;
-  if (lyrics?.synced) {
+  if (lyrics.synced) {
     const adjustedTime = currentTime + (lyrics.offsetMs || 0) / 1000;
     for (let i = 0; i < lyrics.lines.length; i++) {
       if (lyrics.lines[i].time <= adjustedTime) {
@@ -90,10 +39,117 @@ export function RightPanel({
   }
 
   useEffect(() => {
-    if (isOpen && activeTab === 'lyrics' && activeLineRef.current) {
+    if (isOpen && activeLineRef.current) {
       activeLineRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [activeLineIndex, activeTab, isOpen]);
+  }, [activeLineIndex, isOpen]);
+
+  return (
+    <div className="space-y-2 py-2">
+      {lyrics.lines.map((line, idx) => {
+        const isActive = idx === activeLineIndex;
+        return (
+          <button
+            key={`${line.time}-${idx}`}
+            ref={isActive ? activeLineRef : null}
+            type="button"
+            onClick={() => {
+              if (lyrics.synced) onSeek(line.time);
+            }}
+            className={`block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[15px] leading-relaxed transition-all duration-150 ease-out active:scale-95 ${
+              isActive
+                ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
+                : idx < activeLineIndex
+                  ? 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {line.text || '♪'}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+interface RightPanelProps {
+  isOpen: boolean;
+  activeTab: RightTab;
+  onTabChange: (tab: RightTab) => void;
+  onClose: () => void;
+  queue: Track[];
+  currentIndex: number;
+  currentTrack: Track | null;
+  subscribeProgress: (listener: () => void) => () => void;
+  getProgressSnapshot: () => AudioProgress;
+  onJumpToQueueIndex: (index: number) => void;
+  onSeek: (time: number) => void;
+  eqEnabled: boolean;
+  eqPreset: string;
+  eqGains: number[];
+  onToggleEq: () => void;
+  onSelectEqPreset: (name: string) => void;
+  onSetBandGain: (index: number, gain: number) => void;
+  onResetEq: () => void;
+}
+
+export const RightPanel = memo(function RightPanel({
+  isOpen,
+  activeTab,
+  onTabChange,
+  onClose,
+  queue,
+  currentIndex,
+  currentTrack,
+  subscribeProgress,
+  getProgressSnapshot,
+  onJumpToQueueIndex,
+  onSeek,
+  eqEnabled,
+  eqPreset,
+  eqGains,
+  onToggleEq,
+  onSelectEqPreset,
+  onSetBandGain,
+  onResetEq,
+}: RightPanelProps) {
+  const [lyricsState, setLyricsState] = useState<{
+    trackId: number;
+    data: LyricsResponse | null;
+  } | null>(null);
+
+  const trackId = currentTrack?.id ?? null;
+  const hasLrc = currentTrack?.hasLrc ?? false;
+
+  useEffect(() => {
+    if (!trackId || !hasLrc) {
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/api/tracks/${trackId}/lyrics`)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return readJsonResponse(res, isLyricsPayload);
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setLyricsState({ trackId, data });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLyricsState({ trackId, data: null });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [trackId, hasLrc]);
+
+  const lyrics = trackId && hasLrc && lyricsState?.trackId === trackId ? lyricsState.data : null;
+  const lyricsLoading = Boolean(trackId && hasLrc && lyricsState?.trackId !== trackId);
 
   const tabClass = (tab: RightTab) =>
     `cursor-pointer border-b-2 pb-2.5 text-xs font-semibold uppercase tracking-wider transition-colors duration-150 ease-out ${
@@ -225,30 +281,13 @@ export function RightPanel({
               chứa bài hát rồi quét lại.
             </div>
           ) : (
-            <div className="space-y-2 py-2">
-              {lyrics.lines.map((line, idx) => {
-                const isActive = idx === activeLineIndex;
-                return (
-                  <button
-                    key={`${line.time}-${idx}`}
-                    ref={isActive ? activeLineRef : null}
-                    type="button"
-                    onClick={() => {
-                      if (lyrics.synced) onSeek(line.time);
-                    }}
-                    className={`block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[15px] leading-relaxed transition-all duration-150 ease-out active:scale-95 ${
-                      isActive
-                        ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
-                        : idx < activeLineIndex
-                          ? 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {line.text || '♪'}
-                  </button>
-                );
-              })}
-            </div>
+            <LyricsSyncList
+              lyrics={lyrics}
+              isOpen={isOpen}
+              subscribeProgress={subscribeProgress}
+              getProgressSnapshot={getProgressSnapshot}
+              onSeek={onSeek}
+            />
           )}
         </div>
       )}
@@ -334,4 +373,4 @@ export function RightPanel({
       )}
     </aside>
   );
-}
+});

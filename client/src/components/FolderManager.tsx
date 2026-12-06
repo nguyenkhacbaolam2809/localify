@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { FolderPlus, Loader2, RefreshCw, Trash2 } from 'lucide-react';
-import type { ApiError, Folder, ScanResult, ScanStatus } from '@localify/shared';
+import type { Folder, ScanStatus } from '@localify/shared';
 import type { ToastType } from '../hooks/useToast';
+import {
+  extractApiError,
+  fetchValidated,
+  isFolderScanPayload,
+  isFoldersPayload,
+  isScanStatusPayload,
+  readJsonResponse,
+} from '../utils/api';
 
 interface FolderManagerProps {
   onFoldersChanged?: () => void;
@@ -21,9 +29,7 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
 
   const loadFolders = useCallback(async () => {
     try {
-      const res = await fetch('/api/folders');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { folders: Folder[] };
+      const data = await fetchValidated('/api/folders', isFoldersPayload);
       setFolders(data.folders);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Không tải được danh sách thư mục');
@@ -33,29 +39,41 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
   }, []);
 
   useEffect(() => {
-    void loadFolders();
-  }, [loadFolders]);
+    let active = true;
+    fetchValidated('/api/folders', isFoldersPayload)
+      .then((data) => {
+        if (active) setFolders(data.folders);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Không tải được danh sách thư mục');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isScanning = submitting || rescanningId !== null;
 
   useEffect(() => {
-    if (!submitting && rescanningId === null) {
-      setScanStatus(null);
-      return;
-    }
+    if (!isScanning) return;
 
     const timer = window.setInterval(async () => {
       try {
-        const res = await fetch('/api/scan/status');
-        if (res.ok) {
-          const status = (await res.json()) as ScanStatus;
-          setScanStatus(status);
-        }
+        const status = await fetchValidated('/api/scan/status', isScanStatusPayload);
+        setScanStatus(status);
       } catch {
         // Ignore transient polling errors
       }
     }, 300);
 
     return () => window.clearInterval(timer);
-  }, [submitting, rescanningId]);
+  }, [isScanning]);
 
   const handleAddFolder = async (e: FormEvent) => {
     e.preventDefault();
@@ -74,13 +92,7 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
           name: folderName.trim() || undefined,
         }),
       });
-      const payload = (await res.json()) as
-        | { folder: Folder; scanResult: ScanResult }
-        | ApiError;
-
-      if (!res.ok || 'error' in payload) {
-        throw new Error('error' in payload ? payload.error : `HTTP ${res.status}`);
-      }
+      const payload = await readJsonResponse(res, isFolderScanPayload);
 
       setFolderPath('');
       setFolderName('');
@@ -95,6 +107,7 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
       onNotify?.(errMsg, 'error');
     } finally {
       setSubmitting(false);
+      setScanStatus(null);
     }
   };
 
@@ -105,13 +118,7 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
 
     try {
       const res = await fetch(`/api/folders/${folder.id}/scan`, { method: 'POST' });
-      const payload = (await res.json()) as
-        | { folder: Folder; scanResult: ScanResult }
-        | ApiError;
-
-      if (!res.ok || 'error' in payload) {
-        throw new Error('error' in payload ? payload.error : `HTTP ${res.status}`);
-      }
+      const payload = await readJsonResponse(res, isFolderScanPayload);
 
       setMessage(
         `Quét lại "${folder.name}": +${payload.scanResult.added} mới, ~${payload.scanResult.updated} cập nhật, -${payload.scanResult.removed} đã xóa.`,
@@ -122,6 +129,7 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
       setError(err instanceof Error ? err.message : 'Quét lại thất bại');
     } finally {
       setRescanningId(null);
+      setScanStatus(null);
     }
   };
 
@@ -132,8 +140,13 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
     try {
       const res = await fetch(`/api/folders/${folder.id}`, { method: 'DELETE' });
       if (!res.ok) {
-        const errBody = (await res.json()) as ApiError;
-        throw new Error(errBody.error || `HTTP ${res.status}`);
+        let errBody: unknown = null;
+        try {
+          errBody = await res.json();
+        } catch {
+          // Ignore non-JSON error
+        }
+        throw new Error(extractApiError(errBody, `HTTP ${res.status}`));
       }
       setMessage(`Đã gỡ "${folder.name}" khỏi thư viện (file gốc trên đĩa vẫn giữ nguyên).`);
       await loadFolders();
@@ -203,7 +216,7 @@ export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps
         </div>
       </form>
 
-      {scanStatus?.status === 'scanning' && (
+      {isScanning && scanStatus?.status === 'scanning' && (
         <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--text-secondary)]">
           <div className="flex items-center justify-between">
             <span>

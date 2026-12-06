@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Check, ListMusic, Pencil, Play, Trash2, X } from 'lucide-react';
 import type { Playlist, PlaylistTrackItem, Track } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
 import type { ToastType } from '../hooks/useToast';
+import { fetchValidated, isPlaylistDetailPayload } from '../utils/api';
 import { EmptyState, TrackListSkeleton } from './EmptyState';
 import { VirtualizedTrackList } from './VirtualizedTrackList';
 
@@ -31,101 +32,184 @@ export function PlaylistView({
   onExploreLibrary,
   onNotify,
 }: PlaylistViewProps) {
+  const requestKey = `${playlistId}:${refreshSignal}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
   const [items, setItems] = useState<PlaylistTrackItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
 
-  const loadPlaylist = useCallback(async () => {
-    setLoading(true);
+  const applyDetail = useCallback((data: { playlist: Playlist; tracks: PlaylistTrackItem[] }) => {
+    setPlaylist(data.playlist);
+    setItems(data.tracks);
+    setEditName(data.playlist.name);
+    setEditDesc(data.playlist.description ?? '');
+    setLoadError(null);
+  }, []);
+
+  const reloadPlaylist = useCallback(async () => {
     try {
-      const res = await fetch(`/api/playlists/${playlistId}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { playlist: Playlist; tracks: PlaylistTrackItem[] };
-      setPlaylist(data.playlist);
-      setItems(data.tracks);
-      setEditName(data.playlist.name);
-      setEditDesc(data.playlist.description ?? '');
+      const data = await fetchValidated(`/api/playlists/${playlistId}`, isPlaylistDetailPayload);
+      applyDetail(data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Không tải được playlist';
+      setLoadError(msg);
+      onNotify(msg, 'error');
     } finally {
-      setLoading(false);
+      setLoadedKey(requestKey);
     }
-  }, [playlistId]);
+  }, [applyDetail, onNotify, playlistId, requestKey]);
 
   useEffect(() => {
-    void loadPlaylist();
-  }, [loadPlaylist, refreshSignal]);
+    let active = true;
+    fetchValidated(`/api/playlists/${playlistId}`, isPlaylistDetailPayload)
+      .then((data) => {
+        if (!active) return;
+        applyDetail(data);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setPlaylist(null);
+        setItems([]);
+        setLoadError(err instanceof Error ? err.message : 'Không tải được playlist');
+      })
+      .finally(() => {
+        if (active) {
+          setLoadedKey(requestKey);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applyDetail, playlistId, requestKey]);
 
   const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault();
     if (!editName.trim()) return;
-    const res = await fetch(`/api/playlists/${playlistId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: editName.trim(),
-        description: editDesc.trim(),
-      }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/playlists/${playlistId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editName.trim(),
+          description: editDesc.trim(),
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
       setEditing(false);
-      await loadPlaylist();
+      await reloadPlaylist();
       onPlaylistChanged();
       onNotify(`Đã cập nhật playlist "${editName.trim()}"`, 'success');
-    } else {
+    } catch {
       onNotify('Không thể cập nhật playlist', 'error');
     }
   };
 
   const handleDeletePlaylist = async () => {
-    const res = await fetch(`/api/playlists/${playlistId}`, { method: 'DELETE' });
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/playlists/${playlistId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
       onNotify(`Đã xóa playlist "${playlist?.name ?? ''}"`, 'info');
       onPlaylistDeleted();
-    } else {
+    } catch {
       onNotify('Không thể xóa playlist', 'error');
     }
   };
 
-  const handleRemoveTrack = async (itemId: number) => {
-    const res = await fetch(`/api/playlists/${playlistId}/tracks/${itemId}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
-      await loadPlaylist();
-      onPlaylistChanged();
-      onNotify('Đã xóa bài hát khỏi playlist', 'info');
-    } else {
-      onNotify('Không thể xóa bài hát khỏi playlist', 'error');
-    }
-  };
+  const handleRemoveTrack = useCallback(
+    async (itemId: number) => {
+      try {
+        const res = await fetch(`/api/playlists/${playlistId}/tracks/${itemId}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        await reloadPlaylist();
+        onPlaylistChanged();
+        onNotify('Đã xóa bài hát khỏi playlist', 'info');
+      } catch {
+        onNotify('Không thể xóa bài hát khỏi playlist', 'error');
+      }
+    },
+    [onNotify, onPlaylistChanged, playlistId, reloadPlaylist],
+  );
 
-  const handleMoveItem = async (index: number, direction: 'up' | 'down') => {
-    const targetIdx = direction === 'up' ? index - 1 : index + 1;
-    if (targetIdx < 0 || targetIdx >= items.length) return;
+  const handleMoveItem = useCallback(
+    async (index: number, direction: 'up' | 'down') => {
+      const targetIdx = direction === 'up' ? index - 1 : index + 1;
+      if (targetIdx < 0 || targetIdx >= items.length) return;
 
-    const reordered = [...items];
-    const [moved] = reordered.splice(index, 1);
-    reordered.splice(targetIdx, 0, moved);
-    setItems(reordered);
+      const previousItems = items;
+      const reordered = [...items];
+      const [moved] = reordered.splice(index, 1);
+      reordered.splice(targetIdx, 0, moved);
+      setItems(reordered);
 
-    await fetch(`/api/playlists/${playlistId}/reorder`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemIds: reordered.map((i) => i.itemId) }),
-    });
-  };
+      try {
+        const res = await fetch(`/api/playlists/${playlistId}/reorder`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemIds: reordered.map((i) => i.itemId) }),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+      } catch {
+        setItems(previousItems);
+        onNotify('Không thể sắp xếp lại playlist', 'error');
+      }
+    },
+    [items, onNotify, playlistId],
+  );
+
+  const trackList = useMemo(() => items.map((i) => i.track), [items]);
+  const virtualItems = useMemo(
+    () => items.map((item) => ({ track: item.track, playlistItemId: item.itemId })),
+    [items],
+  );
+
+  const handlePlayTrack = useCallback(
+    (track: Track) => {
+      onPlayAll(track, trackList);
+    },
+    [onPlayAll, trackList],
+  );
+
+  const handleRemoveFromPlaylist = useCallback(
+    (itemId: number) => {
+      void handleRemoveTrack(itemId);
+    },
+    [handleRemoveTrack],
+  );
+
+  const handleMoveTrack = useCallback(
+    (index: number, direction: 'up' | 'down') => {
+      void handleMoveItem(index, direction);
+    },
+    [handleMoveItem],
+  );
+
+  const loading = loadedKey !== requestKey;
 
   if (loading && !playlist) {
     return <TrackListSkeleton rows={5} />;
   }
 
   if (!playlist) {
-    return <p className="text-sm text-[var(--destructive)]">Không tìm thấy playlist.</p>;
+    return (
+      <p className="text-sm text-[var(--destructive)]">
+        {loadError ?? 'Không tìm thấy playlist.'}
+      </p>
+    );
   }
-
-  const trackList = items.map((i) => i.track);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-6">
@@ -234,13 +318,13 @@ export function PlaylistView({
         />
       ) : (
         <VirtualizedTrackList
-          items={items.map((item) => ({ track: item.track, playlistItemId: item.itemId }))}
+          items={virtualItems}
           currentTrackId={currentTrackId}
           isPlaying={isPlaying}
-          onPlay={(track) => onPlayAll(track, trackList)}
+          onPlay={handlePlayTrack}
           onToggleFavorite={onToggleFavorite}
-          onRemoveFromPlaylist={(itemId) => void handleRemoveTrack(itemId)}
-          onMoveItem={(idx, dir) => void handleMoveItem(idx, dir)}
+          onRemoveFromPlaylist={handleRemoveFromPlaylist}
+          onMoveItem={handleMoveTrack}
         />
       )}
     </section>

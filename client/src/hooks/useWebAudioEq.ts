@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { isRecord } from '../utils/api';
+
+declare global {
+  interface Window {
+    webkitAudioContext?: typeof AudioContext;
+  }
+}
 
 export const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
 
@@ -26,8 +33,9 @@ function readStoredEq(): StoredEq {
   try {
     const raw = localStorage.getItem(EQ_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<StoredEq>;
+      const parsed: unknown = JSON.parse(raw);
       if (
+        isRecord(parsed) &&
         typeof parsed.enabled === 'boolean' &&
         typeof parsed.preset === 'string' &&
         Array.isArray(parsed.gains) &&
@@ -46,8 +54,21 @@ function readStoredEq(): StoredEq {
   return { enabled: false, preset: 'Flat', gains: [...EQ_PRESETS.Flat] };
 }
 
-export function useWebAudioEq(audioElement: HTMLAudioElement | null, isPlaying: boolean) {
-  const initial = readStoredEq();
+function getAudioContextConstructor(): typeof AudioContext | null {
+  if (typeof window.AudioContext === 'function') {
+    return window.AudioContext;
+  }
+  if ('webkitAudioContext' in window && typeof window.webkitAudioContext === 'function') {
+    return window.webkitAudioContext;
+  }
+  return null;
+}
+
+export function useWebAudioEq(
+  audioRef: RefObject<HTMLAudioElement | null>,
+  isPlaying: boolean,
+) {
+  const [initial] = useState<StoredEq>(readStoredEq);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [preset, setPreset] = useState(initial.preset);
   const [gains, setGains] = useState<number[]>(initial.gains);
@@ -57,9 +78,13 @@ export function useWebAudioEq(audioElement: HTMLAudioElement | null, isPlaying: 
   const filtersRef = useRef<BiquadFilterNode[]>([]);
   const connectedAudioRef = useRef<HTMLAudioElement | null>(null);
   const eqStateRef = useRef({ enabled, gains });
-  eqStateRef.current = { enabled, gains };
+
+  useEffect(() => {
+    eqStateRef.current = { enabled, gains };
+  }, [enabled, gains]);
 
   const ensureGraph = useCallback(() => {
+    const audioElement = audioRef.current;
     if (!audioElement) return;
     if (ctxRef.current && connectedAudioRef.current === audioElement) {
       if (ctxRef.current.state === 'suspended') {
@@ -68,7 +93,7 @@ export function useWebAudioEq(audioElement: HTMLAudioElement | null, isPlaying: 
       return;
     }
 
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx = getAudioContextConstructor();
     if (!AudioCtx) return;
 
     const ctx = ctxRef.current ?? new AudioCtx();
@@ -104,14 +129,14 @@ export function useWebAudioEq(audioElement: HTMLAudioElement | null, isPlaying: 
     if (ctx.state === 'suspended') {
       void ctx.resume();
     }
-  }, [audioElement]);
+  }, [audioRef]);
 
-  // Initialize graph lazily when user starts playing or enables EQ
+  // Initialize graph lazily when playback starts (avoids AudioContext autoplay warning on mount)
   useEffect(() => {
-    if (isPlaying || enabled) {
+    if (isPlaying) {
       ensureGraph();
     }
-  }, [isPlaying, enabled, ensureGraph]);
+  }, [isPlaying, ensureGraph]);
 
   // Sync filter gains smoothly
   useEffect(() => {
@@ -183,13 +208,16 @@ export function useWebAudioEq(audioElement: HTMLAudioElement | null, isPlaying: 
     setGains([...EQ_PRESETS.Flat]);
   }, []);
 
-  return {
-    enabled,
-    preset,
-    gains,
-    toggleEnabled,
-    selectPreset,
-    setBandGain,
-    reset,
-  };
+  return useMemo(
+    () => ({
+      enabled,
+      preset,
+      gains,
+      toggleEnabled,
+      selectPreset,
+      setBandGain,
+      reset,
+    }),
+    [enabled, preset, gains, toggleEnabled, selectPreset, setBandGain, reset],
+  );
 }

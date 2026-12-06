@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   Heart,
   ListMusic,
@@ -17,14 +17,62 @@ import {
 } from 'lucide-react';
 import type { Track } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
-import { formatTime, type RepeatMode } from '../hooks/useAudioPlayer';
+import {
+  formatTime,
+  useAudioProgress,
+  type AudioProgress,
+  type RepeatMode,
+} from '../hooks/useAudioPlayer';
 import type { RightTab } from './RightPanel';
+
+interface SeekBarProps {
+  hasTrack: boolean;
+  subscribeProgress: (listener: () => void) => () => void;
+  getProgressSnapshot: () => AudioProgress;
+  onSeek: (time: number) => void;
+}
+
+const PlayerSeekBar = memo(function PlayerSeekBar({
+  hasTrack,
+  subscribeProgress,
+  getProgressSnapshot,
+  onSeek,
+}: SeekBarProps) {
+  const { currentTime, duration } = useAudioProgress(subscribeProgress, getProgressSnapshot);
+  const maxDuration = duration > 0 ? duration : 1;
+  const progressPercent = Math.min(100, Math.max(0, (currentTime / maxDuration) * 100));
+
+  return (
+    <div className="group flex w-full items-center gap-2.5">
+      <span className="w-11 text-right tabular-nums text-xs text-[var(--text-secondary)]">
+        {formatTime(currentTime)}
+      </span>
+      <div className="flex h-5 flex-1 items-center">
+        <input
+          type="range"
+          aria-label="Seek audio position"
+          min={0}
+          max={maxDuration}
+          step={0.5}
+          value={Math.min(currentTime, maxDuration)}
+          disabled={!hasTrack}
+          onChange={(e) => onSeek(Number(e.target.value))}
+          style={{
+            background: `linear-gradient(to right, var(--accent) ${progressPercent}%, rgba(255,255,255,0.14) ${progressPercent}%)`,
+          }}
+          className="hifi-range h-1 w-full cursor-pointer group-hover:h-2 disabled:cursor-not-allowed"
+        />
+      </div>
+      <span className="w-11 tabular-nums text-xs text-[var(--text-secondary)]">
+        {formatTime(duration)}
+      </span>
+    </div>
+  );
+});
 
 interface PlayerBarProps {
   track: Track | null;
   isPlaying: boolean;
-  currentTime: number;
-  duration: number;
   volume: number;
   isMuted: boolean;
   shuffle: boolean;
@@ -35,6 +83,8 @@ interface PlayerBarProps {
   eqEnabled: boolean;
   rightTab: RightTab;
   rightPanelOpen: boolean;
+  subscribeProgress: (listener: () => void) => () => void;
+  getProgressSnapshot: () => AudioProgress;
   onTogglePlay: () => void;
   onNext: () => void;
   onPrev: () => void;
@@ -50,11 +100,9 @@ interface PlayerBarProps {
   onToggleFavorite: (track: Track) => void;
 }
 
-export function PlayerBar({
+export const PlayerBar = memo(function PlayerBar({
   track,
   isPlaying,
-  currentTime,
-  duration,
   volume,
   isMuted,
   shuffle,
@@ -65,6 +113,8 @@ export function PlayerBar({
   eqEnabled,
   rightTab,
   rightPanelOpen,
+  subscribeProgress,
+  getProgressSnapshot,
   onTogglePlay,
   onNext,
   onPrev,
@@ -81,9 +131,39 @@ export function PlayerBar({
 }: PlayerBarProps) {
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const [showSleepMenu, setShowSleepMenu] = useState(false);
+  const speedMenuRef = useRef<HTMLDivElement | null>(null);
+  const sleepMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showSpeedMenu && !showSleepMenu) return;
+
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (speedMenuRef.current && !speedMenuRef.current.contains(target)) {
+        setShowSpeedMenu(false);
+      }
+      if (sleepMenuRef.current && !sleepMenuRef.current.contains(target)) {
+        setShowSleepMenu(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowSpeedMenu(false);
+        setShowSleepMenu(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showSpeedMenu, showSleepMenu]);
+
   const coverSrc = track?.coverHash ? `/api/covers/${track.coverHash}` : defaultCover;
-  const maxDuration = duration > 0 ? duration : 1;
-  const progressPercent = Math.min(100, Math.max(0, (currentTime / maxDuration) * 100));
   const volPercent = Math.round((isMuted ? 0 : volume) * 100);
 
   return (
@@ -193,36 +273,18 @@ export function PlayerBar({
           </button>
         </div>
 
-        <div className="group flex w-full items-center gap-2.5">
-          <span className="w-11 text-right tabular-nums text-xs text-[var(--text-secondary)]">
-            {formatTime(currentTime)}
-          </span>
-          <div className="flex h-5 flex-1 items-center">
-            <input
-              type="range"
-              aria-label="Seek audio position"
-              min={0}
-              max={maxDuration}
-              step={0.5}
-              value={Math.min(currentTime, maxDuration)}
-              disabled={!track}
-              onChange={(e) => onSeek(Number(e.target.value))}
-              style={{
-                background: `linear-gradient(to right, var(--accent) ${progressPercent}%, rgba(255,255,255,0.14) ${progressPercent}%)`,
-              }}
-              className="hifi-range h-1 w-full cursor-pointer group-hover:h-2 disabled:cursor-not-allowed"
-            />
-          </div>
-          <span className="w-11 tabular-nums text-xs text-[var(--text-secondary)]">
-            {formatTime(duration)}
-          </span>
-        </div>
+        <PlayerSeekBar
+          hasTrack={Boolean(track)}
+          subscribeProgress={subscribeProgress}
+          getProgressSnapshot={getProgressSnapshot}
+          onSeek={onSeek}
+        />
       </div>
 
       {/* Right: Speed, Sleep Timer, Collapsible Panel Toggles & Volume */}
       <div className="relative flex w-[30%] items-center justify-end gap-2">
         {/* Playback Speed */}
-        <div className="relative">
+        <div ref={speedMenuRef} className="relative">
           <button
             type="button"
             onClick={() => {
@@ -230,6 +292,7 @@ export function PlayerBar({
               setShowSleepMenu(false);
             }}
             aria-label="Tốc độ phát"
+            aria-expanded={showSpeedMenu}
             className={`cursor-pointer rounded border px-2 py-1 tabular-nums text-xs font-semibold transition-all duration-150 ease-out active:scale-95 ${
               playbackRate !== 1
                 ? 'border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent)]'
@@ -262,7 +325,7 @@ export function PlayerBar({
         </div>
 
         {/* Sleep Timer */}
-        <div className="relative">
+        <div ref={sleepMenuRef} className="relative">
           <button
             type="button"
             onClick={() => {
@@ -270,6 +333,7 @@ export function PlayerBar({
               setShowSpeedMenu(false);
             }}
             aria-label="Hẹn giờ tắt nhạc"
+            aria-expanded={showSleepMenu}
             className={`flex cursor-pointer items-center gap-1 rounded p-1.5 transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] active:scale-95 ${
               sleepSecondsLeft !== null || sleepOnTrackEnd
                 ? 'text-[var(--accent)]'
@@ -395,4 +459,4 @@ export function PlayerBar({
       </div>
     </footer>
   );
-}
+});

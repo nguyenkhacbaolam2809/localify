@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Flame, Heart, Play, Sparkles } from 'lucide-react';
 import type { SmartPlaylistKind, SmartPlaylistResponse, Track } from '@localify/shared';
+import { fetchValidated, isSmartPlaylistPayload } from '../utils/api';
 import { EmptyState, TrackListSkeleton } from './EmptyState';
 import { VirtualizedTrackList } from './VirtualizedTrackList';
 
@@ -23,40 +24,63 @@ export function SmartPlaylistView({
   onToggleFavorite,
   onAddToPlaylist,
 }: SmartPlaylistViewProps) {
+  const requestKey = `${kind}:${refreshSignal}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [data, setData] = useState<SmartPlaylistResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const loadSmartPlaylist = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/smart-playlists/${kind}`);
-      if (res.ok) {
-        const json = (await res.json()) as SmartPlaylistResponse;
-        setData(json);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [kind]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    void loadSmartPlaylist();
-  }, [loadSmartPlaylist, refreshSignal]);
+    let active = true;
+    fetchValidated(`/api/smart-playlists/${kind}`, isSmartPlaylistPayload)
+      .then((json) => {
+        if (!active) return;
+        setData(json);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setLoadError(err instanceof Error ? err.message : 'Không tải được Smart Playlist.');
+      })
+      .finally(() => {
+        if (active) {
+          setLoadedKey(requestKey);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [kind, requestKey]);
 
   const items = useMemo(
     () => (data?.tracks ?? []).map((track) => ({ track })),
     [data?.tracks],
   );
 
+  const handlePlayTrack = useCallback(
+    (track: Track) => {
+      if (data) {
+        onPlayAll(track, data.tracks);
+      }
+    },
+    [data, onPlayAll],
+  );
+
   const Icon =
     kind === 'favorites' ? Heart : kind === 'most-played' ? Flame : Sparkles;
+
+  const loading = loadedKey !== requestKey;
 
   if (loading && !data) {
     return <TrackListSkeleton rows={6} />;
   }
 
   if (!data) {
-    return <p className="text-sm text-[var(--destructive)]">Không tải được Smart Playlist.</p>;
+    return (
+      <p className="text-sm text-[var(--destructive)]">
+        {loadError ?? 'Không tải được Smart Playlist.'}
+      </p>
+    );
   }
 
   return (
@@ -105,7 +129,7 @@ export function SmartPlaylistView({
           items={items}
           currentTrackId={currentTrackId}
           isPlaying={isPlaying}
-          onPlay={(track) => onPlayAll(track, data.tracks)}
+          onPlay={handlePlayTrack}
           onToggleFavorite={onToggleFavorite}
           onAddToPlaylist={onAddToPlaylist}
         />
