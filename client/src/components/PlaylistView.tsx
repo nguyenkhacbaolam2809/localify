@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Check, Pencil, Play, Trash2, X } from 'lucide-react';
+import { Check, ListMusic, Pencil, Play, Trash2, X } from 'lucide-react';
 import type { Playlist, PlaylistTrackItem, Track } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
+import type { ToastType } from '../hooks/useToast';
+import { EmptyState, TrackListSkeleton } from './EmptyState';
 import { VirtualizedTrackList } from './VirtualizedTrackList';
 
 interface PlaylistViewProps {
@@ -13,6 +15,8 @@ interface PlaylistViewProps {
   onToggleFavorite: (track: Track) => void;
   onPlaylistChanged: () => void;
   onPlaylistDeleted: () => void;
+  onExploreLibrary: () => void;
+  onNotify: (message: string, type?: ToastType) => void;
 }
 
 export function PlaylistView({
@@ -24,6 +28,8 @@ export function PlaylistView({
   onToggleFavorite,
   onPlaylistChanged,
   onPlaylistDeleted,
+  onExploreLibrary,
+  onNotify,
 }: PlaylistViewProps) {
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
   const [items, setItems] = useState<PlaylistTrackItem[]>([]);
@@ -66,13 +72,19 @@ export function PlaylistView({
       setEditing(false);
       await loadPlaylist();
       onPlaylistChanged();
+      onNotify(`Đã cập nhật playlist "${editName.trim()}"`, 'success');
+    } else {
+      onNotify('Không thể cập nhật playlist', 'error');
     }
   };
 
   const handleDeletePlaylist = async () => {
     const res = await fetch(`/api/playlists/${playlistId}`, { method: 'DELETE' });
     if (res.ok) {
+      onNotify(`Đã xóa playlist "${playlist?.name ?? ''}"`, 'info');
       onPlaylistDeleted();
+    } else {
+      onNotify('Không thể xóa playlist', 'error');
     }
   };
 
@@ -83,6 +95,9 @@ export function PlaylistView({
     if (res.ok) {
       await loadPlaylist();
       onPlaylistChanged();
+      onNotify('Đã xóa bài hát khỏi playlist', 'info');
+    } else {
+      onNotify('Không thể xóa bài hát khỏi playlist', 'error');
     }
   };
 
@@ -103,7 +118,7 @@ export function PlaylistView({
   };
 
   if (loading && !playlist) {
-    return <p className="text-sm text-[var(--text-secondary)]">Đang tải playlist...</p>;
+    return <TrackListSkeleton rows={5} />;
   }
 
   if (!playlist) {
@@ -203,10 +218,20 @@ export function PlaylistView({
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-md border border-dashed border-[var(--border-strong)] p-10 text-center text-[15px] text-[var(--text-secondary)]">
-          Playlist chưa có bài hát nào. Hãy mở tab Thư viện và bấm nút{' '}
-          <strong className="text-[var(--text-primary)]">+</strong> bên cạnh bài hát để thêm vào đây.
-        </div>
+        <EmptyState
+          icon={ListMusic}
+          title="Playlist này đang trống"
+          description="Hãy mở Thư viện nhạc và nhấn biểu tượng thêm (+) ở bất kỳ bài hát nào để đưa vào playlist."
+          actions={
+            <button
+              type="button"
+              onClick={onExploreLibrary}
+              className="cursor-pointer rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95"
+            >
+              Khám phá Thư viện
+            </button>
+          }
+        />
       ) : (
         <VirtualizedTrackList
           items={items.map((item) => ({ track: item.track, playlistItemId: item.itemId }))}

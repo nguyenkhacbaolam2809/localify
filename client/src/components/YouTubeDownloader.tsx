@@ -18,15 +18,18 @@ import type {
 } from '@localify/shared';
 import defaultCover from '../assets/default-cover.svg';
 import { formatTime } from '../hooks/useAudioPlayer';
+import type { ToastType } from '../hooks/useToast';
 
 interface YouTubeDownloaderProps {
   onTrackDownloaded: () => void;
   onPlayTrack: (track: Track) => void;
+  onNotify: (message: string, type?: ToastType) => void;
 }
 
 export function YouTubeDownloader({
   onTrackDownloaded,
   onPlayTrack,
+  onNotify,
 }: YouTubeDownloaderProps) {
   const [health, setHealth] = useState<YtHealthResponse | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -140,7 +143,11 @@ export function YouTubeDownloader({
           if (updated.status === 'completed') {
             closeEventSource(updated.jobId);
             onTrackDownloaded();
-          } else if (updated.status === 'error' || updated.status === 'cancelled') {
+            onNotify(`Đã tải xong "${updated.title}" vào thư viện`, 'success');
+          } else if (updated.status === 'error') {
+            closeEventSource(updated.jobId);
+            onNotify(updated.error || `Lỗi khi tải "${updated.title}"`, 'error');
+          } else if (updated.status === 'cancelled') {
             closeEventSource(updated.jobId);
           }
         } catch {
@@ -162,7 +169,9 @@ export function YouTubeDownloader({
         }
       });
     } catch (err: unknown) {
-      setSearchError(err instanceof Error ? err.message : 'Không thể bắt đầu tải MP3');
+      const msg = err instanceof Error ? err.message : 'Không thể bắt đầu tải MP3';
+      setSearchError(msg);
+      onNotify(msg, 'error');
     }
   };
 

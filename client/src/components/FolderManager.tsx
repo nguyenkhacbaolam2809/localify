@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { FolderPlus, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import type { ApiError, Folder, ScanResult, ScanStatus } from '@localify/shared';
+import type { ToastType } from '../hooks/useToast';
 
 interface FolderManagerProps {
   onFoldersChanged?: () => void;
+  onNotify?: (message: string, type?: ToastType) => void;
 }
 
-export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
+export function FolderManager({ onFoldersChanged, onNotify }: FolderManagerProps) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderPath, setFolderPath] = useState('');
   const [folderName, setFolderName] = useState('');
@@ -82,13 +84,15 @@ export function FolderManager({ onFoldersChanged }: FolderManagerProps) {
 
       setFolderPath('');
       setFolderName('');
-      setMessage(
-        `Đã quét "${payload.folder.name}": thêm ${payload.scanResult.added} bài.`,
-      );
+      const msg = `Đã quét "${payload.folder.name}": thêm ${payload.scanResult.added} bài.`;
+      setMessage(msg);
+      onNotify?.(msg, 'success');
       await loadFolders();
       onFoldersChanged?.();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Thêm thư mục thất bại');
+      const errMsg = err instanceof Error ? err.message : 'Thêm thư mục thất bại';
+      setError(errMsg);
+      onNotify?.(errMsg, 'error');
     } finally {
       setSubmitting(false);
     }

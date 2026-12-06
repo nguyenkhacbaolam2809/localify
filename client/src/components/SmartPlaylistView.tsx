@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Flame, Heart, Play, Sparkles } from 'lucide-react';
 import type { SmartPlaylistKind, SmartPlaylistResponse, Track } from '@localify/shared';
+import { EmptyState, TrackListSkeleton } from './EmptyState';
 import { VirtualizedTrackList } from './VirtualizedTrackList';
 
 interface SmartPlaylistViewProps {
@@ -51,7 +52,7 @@ export function SmartPlaylistView({
     kind === 'favorites' ? Heart : kind === 'most-played' ? Flame : Sparkles;
 
   if (loading && !data) {
-    return <p className="text-sm text-[var(--text-secondary)]">Đang tải Smart Playlist...</p>;
+    return <TrackListSkeleton rows={6} />;
   }
 
   if (!data) {
@@ -88,13 +89,17 @@ export function SmartPlaylistView({
       </div>
 
       {data.tracks.length === 0 ? (
-        <div className="rounded-md border border-dashed border-[var(--border-strong)] p-10 text-center text-[15px] text-[var(--text-secondary)]">
-          {kind === 'favorites'
-            ? 'Chưa có bài hát yêu thích nào. Hãy bấm biểu tượng trái tim bên cạnh bài hát.'
-            : kind === 'most-played'
-              ? 'Chưa có dữ liệu lượt phát. Hãy nghe một vài bài hát để bảng xếp hạng tự cập nhật.'
-              : 'Chưa có bài hát nào trong thư viện.'}
-        </div>
+        <EmptyState
+          icon={Icon}
+          title={`Chưa có bài hát trong "${data.title}"`}
+          description={
+            kind === 'favorites'
+              ? 'Hãy bấm biểu tượng trái tim bên cạnh bài hát bạn yêu thích để lưu vào đây.'
+              : kind === 'most-played'
+                ? 'Hãy phát một vài bài hát để bảng xếp hạng nghe nhiều tự động cập nhật.'
+                : 'Hãy quét thư mục nhạc để thêm bài hát vào thư viện.'
+          }
+        />
       ) : (
         <VirtualizedTrackList
           items={items}

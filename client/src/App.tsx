@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AudioWaveform,
   Clock,
@@ -6,9 +6,11 @@ import {
   Flame,
   FolderOpen,
   Heart,
+  Keyboard,
   Library,
   Plus,
   Search,
+  SearchX,
   Sparkles,
   Users,
   X,
@@ -23,14 +25,18 @@ import type {
   Track,
 } from '@localify/shared';
 import defaultCover from './assets/default-cover.svg';
+import { EmptyState, TrackListSkeleton } from './components/EmptyState';
 import { FolderManager } from './components/FolderManager';
 import { PlayerBar } from './components/PlayerBar';
 import { PlaylistView } from './components/PlaylistView';
 import { RightPanel, type RightTab } from './components/RightPanel';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { SmartPlaylistView } from './components/SmartPlaylistView';
+import { ToastContainer } from './components/ToastContainer';
 import { VirtualizedTrackList } from './components/VirtualizedTrackList';
 import { YouTubeDownloader } from './components/YouTubeDownloader';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
+import { useToast } from './hooks/useToast';
 import { useWebAudioEq } from './hooks/useWebAudioEq';
 
 type ActiveTab =
@@ -43,9 +49,17 @@ type ActiveTab =
   | { kind: 'smart'; smartKind: SmartPlaylistKind }
   | { kind: 'playlist'; playlistId: number };
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return target.isContentEditable;
+}
+
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>({ kind: 'library' });
   const [tracks, setTracks] = useState<Track[]>([]);
+  const [tracksLoading, setTracksLoading] = useState(true);
   const [totalTracks, setTotalTracks] = useState(0);
   const [artists, setArtists] = useState<ArtistSummary[]>([]);
   const [albums, setAlbums] = useState<AlbumSummary[]>([]);
@@ -64,8 +78,11 @@ export function App() {
   const [trackToAdd, setTrackToAdd] = useState<Track | null>(null);
   const [rightTab, setRightTab] = useState<RightTab>('queue');
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
 
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { toasts, showToast, dismissToast } = useToast(3000);
   const player = useAudioPlayer();
   const eq = useWebAudioEq(player.audioElement, player.isPlaying);
 
@@ -89,13 +106,16 @@ export function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ favorite: !track.isFavorite }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        showToast('Không thể cập nhật trạng thái yêu thích', 'error');
+        return;
+      }
       const data = (await res.json()) as { track: Track };
       setTracks((prev) => prev.map((t) => (t.id === data.track.id ? data.track : t)));
       player.updateTrackInQueue(data.track);
       setRefreshSignal((s) => s + 1);
     },
-    [player.updateTrackInQueue],
+    [player.updateTrackInQueue, showToast],
   );
 
   const handleSelectRightTab = useCallback(
@@ -110,6 +130,85 @@ export function App() {
     [rightPanelOpen, rightTab],
   );
 
+  const handleSelectEqPreset = useCallback(
+    (name: string) => {
+      eq.selectPreset(name);
+      showToast(`Equalizer: ${name}`, 'info');
+    },
+    [eq.selectPreset, showToast],
+  );
+
+  const handleResetEq = useCallback(() => {
+    eq.reset();
+    showToast('Đã đặt lại Equalizer (Flat)', 'info');
+  }, [eq.reset, showToast]);
+
+  // Global keyboard shortcuts
+  const shortcutRef = useRef({
+    togglePlay: player.togglePlay,
+    seek: player.seek,
+    setVolume: player.setVolume,
+    currentTime: player.currentTime,
+    volume: player.volume,
+  });
+  shortcutRef.current = {
+    togglePlay: player.togglePlay,
+    seek: player.seek,
+    setVolume: player.setVolume,
+    currentTime: player.currentTime,
+    volume: player.volume,
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setActiveTab({ kind: 'library' });
+        window.requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        });
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setShortcutsOpen(false);
+        setTrackToAdd(null);
+        return;
+      }
+
+      if (isEditableTarget(e.target)) {
+        return;
+      }
+
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        shortcutRef.current.togglePlay();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        shortcutRef.current.seek(shortcutRef.current.currentTime - 5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        shortcutRef.current.seek(shortcutRef.current.currentTime + 5);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        shortcutRef.current.setVolume(shortcutRef.current.volume + 0.05);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        shortcutRef.current.setVolume(shortcutRef.current.volume - 0.05);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedQuery(searchInput.trim());
@@ -118,18 +217,23 @@ export function App() {
   }, [searchInput]);
 
   const fetchTracks = useCallback(async () => {
-    const params = new URLSearchParams({ limit: '2000', sort: sortBy });
-    if (debouncedQuery) params.set('q', debouncedQuery);
-    if (selectedArtist) params.set('artist', selectedArtist);
-    if (selectedAlbum) params.set('album', selectedAlbum);
-    if (onlyLrc) params.set('hasLrc', '1');
-    if (sortBy === 'plays' || sortBy === 'recent') params.set('order', 'desc');
+    setTracksLoading(true);
+    try {
+      const params = new URLSearchParams({ limit: '2000', sort: sortBy });
+      if (debouncedQuery) params.set('q', debouncedQuery);
+      if (selectedArtist) params.set('artist', selectedArtist);
+      if (selectedAlbum) params.set('album', selectedAlbum);
+      if (onlyLrc) params.set('hasLrc', '1');
+      if (sortBy === 'plays' || sortBy === 'recent') params.set('order', 'desc');
 
-    const res = await fetch(`/api/tracks?${params.toString()}`);
-    if (res.ok) {
-      const data = (await res.json()) as { tracks: Track[]; total: number };
-      setTracks(data.tracks);
-      setTotalTracks(data.total);
+      const res = await fetch(`/api/tracks?${params.toString()}`);
+      if (res.ok) {
+        const data = (await res.json()) as { tracks: Track[]; total: number };
+        setTracks(data.tracks);
+        setTotalTracks(data.total);
+      }
+    } finally {
+      setTracksLoading(false);
     }
   }, [debouncedQuery, selectedArtist, selectedAlbum, onlyLrc, sortBy]);
 
@@ -169,12 +273,13 @@ export function App() {
 
   const handleCreatePlaylist = async (e: FormEvent) => {
     e.preventDefault();
-    if (!newPlaylistName.trim()) return;
+    const name = newPlaylistName.trim();
+    if (!name) return;
 
     const res = await fetch('/api/playlists', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newPlaylistName.trim() }),
+      body: JSON.stringify({ name }),
     });
     if (res.ok) {
       const data = (await res.json()) as { playlist: PlaylistSummary };
@@ -182,19 +287,27 @@ export function App() {
       setCreatingPlaylist(false);
       await fetchCollections();
       setActiveTab({ kind: 'playlist', playlistId: data.playlist.id });
+      showToast(`Đã tạo playlist "${name}"`, 'success');
+    } else {
+      showToast('Không thể tạo playlist mới', 'error');
     }
   };
 
-  const handleAddTrackToPlaylist = async (playlistId: number) => {
+  const handleAddTrackToPlaylist = async (playlist: PlaylistSummary) => {
     if (!trackToAdd) return;
-    const res = await fetch(`/api/playlists/${playlistId}/tracks`, {
+    const res = await fetch(`/api/playlists/${playlist.id}/tracks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ trackIds: [trackToAdd.id] }),
     });
     if (res.ok) {
+      const addedTitle = trackToAdd.title;
       setTrackToAdd(null);
       await fetchCollections();
+      setRefreshSignal((s) => s + 1);
+      showToast(`Đã thêm "${addedTitle}" vào "${playlist.name}"`, 'success');
+    } else {
+      showToast('Không thể thêm bài hát vào playlist', 'error');
     }
   };
 
@@ -211,6 +324,10 @@ export function App() {
       : activeTab.kind === 'smart'
         ? `smart-${activeTab.smartKind}`
         : activeTab.kind;
+
+  const hasActiveFilters = Boolean(
+    debouncedQuery || onlyLrc || selectedArtist || selectedAlbum,
+  );
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg-shell)] text-[var(--text-primary)]">
@@ -376,9 +493,27 @@ export function App() {
               })}
             </div>
           </div>
+
+          {/* Keyboard Shortcuts Button */}
+          <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label="Mở bảng phím tắt"
+              className="flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm text-[var(--text-secondary)] transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] active:scale-95"
+            >
+              <span className="flex items-center gap-2.5">
+                <Keyboard className="h-4 w-4" aria-hidden="true" />
+                <span>Phím tắt</span>
+              </span>
+              <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 tabular-nums text-xs font-semibold text-[var(--text-muted)]">
+                ?
+              </kbd>
+            </button>
+          </div>
         </aside>
 
-        {/* Main Content (Scrolls independently, max-width + spacious padding) */}
+        {/* Main Content */}
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 lg:p-8">
           <div
             key={tabAnimationKey}
@@ -391,6 +526,7 @@ export function App() {
                     void fetchTracks();
                     void fetchCollections();
                   }}
+                  onNotify={showToast}
                 />
               </div>
             )}
@@ -403,6 +539,7 @@ export function App() {
                   setRefreshSignal((s) => s + 1);
                 }}
                 onPlayTrack={(track) => player.playTrack(track, [track, ...tracks])}
+                onNotify={showToast}
               />
             )}
 
@@ -431,6 +568,8 @@ export function App() {
                   void fetchCollections();
                   setActiveTab({ kind: 'library' });
                 }}
+                onExploreLibrary={() => setActiveTab({ kind: 'library' })}
+                onNotify={showToast}
               />
             )}
 
@@ -444,32 +583,49 @@ export function App() {
                     {artists.length} nghệ sĩ trong thư viện
                   </p>
                 </header>
-                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-                  {artists.map((a) => (
-                    <button
-                      key={a.artist}
-                      type="button"
-                      onClick={() => {
-                        setSelectedArtist(a.artist);
-                        setSelectedAlbum(null);
-                        setActiveTab({ kind: 'library' });
-                      }}
-                      className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--bg-hover)] active:scale-95"
-                    >
-                      <img
-                        src={a.coverHash ? `/api/covers/${a.coverHash}` : defaultCover}
-                        alt=""
-                        className="mb-3 aspect-square w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-hover)] object-cover"
-                      />
-                      <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
-                        {a.artist}
-                      </p>
-                      <p className="mt-1 tabular-nums text-sm text-[var(--text-secondary)]">
-                        {a.trackCount} bài · {a.albumCount} album
-                      </p>
-                    </button>
-                  ))}
-                </div>
+                {artists.length === 0 ? (
+                  <EmptyState
+                    icon={Users}
+                    title="Chưa có dữ liệu nghệ sĩ"
+                    description="Hãy thêm thư mục nhạc để Localify đọc thẻ metadata nghệ sĩ."
+                    actions={
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab({ kind: 'folders' })}
+                        className="cursor-pointer rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95"
+                      >
+                        Chọn thư mục nhạc
+                      </button>
+                    }
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+                    {artists.map((a) => (
+                      <button
+                        key={a.artist}
+                        type="button"
+                        onClick={() => {
+                          setSelectedArtist(a.artist);
+                          setSelectedAlbum(null);
+                          setActiveTab({ kind: 'library' });
+                        }}
+                        className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--bg-hover)] active:scale-95"
+                      >
+                        <img
+                          src={a.coverHash ? `/api/covers/${a.coverHash}` : defaultCover}
+                          alt=""
+                          className="mb-3 aspect-square w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-hover)] object-cover"
+                        />
+                        <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                          {a.artist}
+                        </p>
+                        <p className="mt-1 tabular-nums text-sm text-[var(--text-secondary)]">
+                          {a.trackCount} bài · {a.albumCount} album
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </section>
             )}
 
@@ -483,32 +639,49 @@ export function App() {
                     {albums.length} album đã quét
                   </p>
                 </header>
-                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-                  {albums.map((al) => (
-                    <button
-                      key={`${al.album}-${al.artist}`}
-                      type="button"
-                      onClick={() => {
-                        setSelectedAlbum(al.album);
-                        setSelectedArtist(null);
-                        setActiveTab({ kind: 'library' });
-                      }}
-                      className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--bg-hover)] active:scale-95"
-                    >
-                      <img
-                        src={al.coverHash ? `/api/covers/${al.coverHash}` : defaultCover}
-                        alt=""
-                        className="mb-3 aspect-square w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-hover)] object-cover"
-                      />
-                      <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
-                        {al.album}
-                      </p>
-                      <p className="mt-1 truncate text-sm text-[var(--text-secondary)]">
-                        {al.artist} · <span className="tabular-nums">{al.trackCount}</span> bài
-                      </p>
-                    </button>
-                  ))}
-                </div>
+                {albums.length === 0 ? (
+                  <EmptyState
+                    icon={Disc3}
+                    title="Chưa có dữ liệu album"
+                    description="Hãy quét thư mục chứa nhạc trên máy để nhóm các bài hát theo album."
+                    actions={
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab({ kind: 'folders' })}
+                        className="cursor-pointer rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95"
+                      >
+                        Chọn thư mục nhạc
+                      </button>
+                    }
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
+                    {albums.map((al) => (
+                      <button
+                        key={`${al.album}-${al.artist}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedAlbum(al.album);
+                          setSelectedArtist(null);
+                          setActiveTab({ kind: 'library' });
+                        }}
+                        className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--bg-hover)] active:scale-95"
+                      >
+                        <img
+                          src={al.coverHash ? `/api/covers/${al.coverHash}` : defaultCover}
+                          alt=""
+                          className="mb-3 aspect-square w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-hover)] object-cover"
+                        />
+                        <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                          {al.album}
+                        </p>
+                        <p className="mt-1 truncate text-sm text-[var(--text-secondary)]">
+                          {al.artist} · <span className="tabular-nums">{al.trackCount}</span> bài
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </section>
             )}
 
@@ -523,9 +696,20 @@ export function App() {
                   </p>
                 </header>
                 {history.length === 0 ? (
-                  <p className="text-[15px] text-[var(--text-secondary)]">
-                    Chưa có lịch sử phát nhạc.
-                  </p>
+                  <EmptyState
+                    icon={Clock}
+                    title="Chưa có lịch sử phát nhạc"
+                    description="Những bài hát bạn phát trong thư viện sẽ được lưu lại tại đây."
+                    actions={
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab({ kind: 'library' })}
+                        className="cursor-pointer rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95"
+                      >
+                        Mở Thư viện
+                      </button>
+                    }
+                  />
                 ) : (
                   <VirtualizedTrackList
                     items={history
@@ -567,12 +751,13 @@ export function App() {
                         aria-hidden="true"
                       />
                       <input
+                        ref={searchInputRef}
                         type="search"
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="Tìm bài hát, nghệ sĩ, album..."
+                        placeholder="Tìm bài hát, nghệ sĩ, album... (Ctrl+K)"
                         aria-label="Tìm kiếm offline"
-                        className="w-60 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
+                        className="w-64 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2 pr-3 pl-9 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition-colors duration-150 ease-out focus:border-[var(--accent)] focus:outline-none"
                       />
                     </div>
 
@@ -621,18 +806,57 @@ export function App() {
                   </div>
                 </header>
 
-                {tracks.length === 0 ? (
-                  <div className="rounded-md border border-dashed border-[var(--border-strong)] p-10 text-center text-[15px] text-[var(--text-secondary)]">
-                    Không có bài hát nào khớp bộ lọc. Hãy thử từ khóa khác hoặc mở tab{' '}
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab({ kind: 'folders' })}
-                      className="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
-                    >
-                      Thư mục nhạc
-                    </button>{' '}
-                    để quét nhạc từ ổ cứng.
-                  </div>
+                {tracksLoading && tracks.length === 0 ? (
+                  <TrackListSkeleton rows={7} />
+                ) : tracks.length === 0 ? (
+                  hasActiveFilters ? (
+                    <EmptyState
+                      icon={SearchX}
+                      title="Không tìm thấy kết quả phù hợp"
+                      description={`Không có bài hát nào khớp với bộ lọc hiện tại${debouncedQuery ? ` ("${debouncedQuery}")` : ''}.`}
+                      actions={
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchInput('');
+                            setDebouncedQuery('');
+                            setOnlyLrc(false);
+                            setSelectedArtist(null);
+                            setSelectedAlbum(null);
+                          }}
+                          className="cursor-pointer rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95"
+                        >
+                          Xóa bộ lọc & tìm kiếm
+                        </button>
+                      }
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={Library}
+                      title="Thư viện nhạc đang trống"
+                      description="Chọn thư mục chứa nhạc trên máy tính để quét metadata offline, hoặc tải MP3 trực tiếp từ YouTube."
+                      actions={
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab({ kind: 'folders' })}
+                            className="flex cursor-pointer items-center gap-2 rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] active:scale-95"
+                          >
+                            <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                            <span>Chọn thư mục nhạc</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab({ kind: 'youtube' })}
+                            className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] active:scale-95"
+                          >
+                            <Youtube className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                            <span>Tải từ YouTube</span>
+                          </button>
+                        </>
+                      }
+                    />
+                  )
                 ) : (
                   <VirtualizedTrackList
                     items={libraryItems}
@@ -664,9 +888,9 @@ export function App() {
           eqPreset={eq.preset}
           eqGains={eq.gains}
           onToggleEq={eq.toggleEnabled}
-          onSelectEqPreset={eq.selectPreset}
+          onSelectEqPreset={handleSelectEqPreset}
           onSetBandGain={eq.setBandGain}
-          onResetEq={eq.reset}
+          onResetEq={handleResetEq}
         />
       </div>
 
@@ -677,8 +901,12 @@ export function App() {
           role="dialog"
           aria-modal="true"
           aria-label="Thêm vào Playlist"
+          onClick={() => setTrackToAdd(null)}
         >
-          <div className="animate-modal-enter w-full max-w-sm rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-modal-enter w-full max-w-sm rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6"
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
                 Thêm vào Playlist
@@ -704,7 +932,7 @@ export function App() {
                   <button
                     key={pl.id}
                     type="button"
-                    onClick={() => void handleAddTrackToPlaylist(pl.id)}
+                    onClick={() => void handleAddTrackToPlaylist(pl)}
                     className="flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-2.5 text-left text-[15px] text-[var(--text-primary)] transition-all duration-150 ease-out hover:bg-[var(--bg-hover)] active:scale-95"
                   >
                     <span className="truncate font-medium">{pl.name}</span>
@@ -718,6 +946,12 @@ export function App() {
           </div>
         </div>
       )}
+
+      {/* Keyboard Shortcuts Help Modal */}
+      <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      {/* Toast Notifications (above Player Bar) */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       {/* Fixed Bottom Player Bar */}
       <PlayerBar
